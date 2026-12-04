@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+set -e
+node tests/app-guard.test.mjs

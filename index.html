@@ -1,0 +1,2679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkillBox · 机器人外挂技能管家</title>
+  <style>
+    :root {
+      --bg: #07070c;
+      --panel: rgba(21, 21, 29, 0.80);
+      --panel-strong: rgba(26, 26, 36, 0.92);
+      --panel-inner: rgba(255, 255, 255, 0.055);
+      --border: rgba(255, 255, 255, 0.095);
+      --border-strong: rgba(255, 255, 255, 0.19);
+      --text: #f3f3f8;
+      --text-2: #b9b9ca;
+      --muted: #7f8197;
+      --accent: #b69cff;
+      --accent-2: #8c69f6;
+      --accent-soft: rgba(169, 141, 247, 0.16);
+      --accent-border: rgba(186, 162, 255, 0.45);
+      --pill-active-bg: #f1effb;
+      --pill-active-ink: #111019;
+      --ok: #3cd88a;
+      --warn: #ff9494;
+      --font-ui: "PingFang SC", "SF Pro Display", "Hiragino Sans GB", "Inter", -apple-system, sans-serif;
+      --font-mono: "SF Mono", "Menlo", "Consolas", monospace;
+      --ease: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { border: none; background: none; padding: 0; cursor: pointer; }
+    button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ================= Ambient 3D Particle Background ================= */
+    canvas#bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+      opacity: 0.76;
+      transition: opacity 360ms ease;
+    }
+
+    body[data-active-screen="sync"] canvas#bg,
+    body[data-active-screen="live"] canvas#bg,
+    body[data-active-screen="devices"] canvas#bg {
+      opacity: 0.22;
+    }
+
+    .bg-atmosphere {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse 56% 52% at 50% 48%, rgba(138, 108, 226, 0.13) 0%, rgba(12, 11, 20, 0.42) 56%, rgba(7, 7, 12, 0.94) 100%);
+    }
+
+    /* ================= App Shell ================= */
+    .app {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 26px 14px;
+      gap: 14px;
+    }
+
+    /* ================= Top Navigation Bar ================= */
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      min-height: 44px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-clock {
+      margin-left: 8px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .seg-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+    }
+
+    .seg-tab {
+      min-height: 36px;
+      padding: 0 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all var(--ease);
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .seg-tab:hover:not(.is-active) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .seg-tab.is-active {
+      color: #fff;
+      background: linear-gradient(180deg, rgba(168, 140, 250, 0.32) 0%, rgba(114, 86, 206, 0.34) 100%);
+      border: 1px solid rgba(188, 166, 255, 0.48);
+      box-shadow: 0 4px 18px rgba(145, 114, 240, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    .seg-tab svg { width: 15px; height: 15px; opacity: 0.92; }
+
+    .tab-badge {
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #111019;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sim-pill {
+      min-height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all var(--ease);
+      white-space: nowrap;
+    }
+
+    .sim-pill:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: var(--border-strong);
+      color: #fff;
+    }
+
+    .sim-pill--accent {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: #dfd3ff;
+    }
+
+    .sim-pill--accent:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #100f18;
+    }
+
+    /* ================= Main Workspace ================= */
+    .stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      animation: screenIn 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .screen.is-active { display: flex; }
+
+    @keyframes screenIn {
+      from { opacity: 0.92; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ================= Shared Components ================= */
+    .glass-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .primary-cta {
+      width: 100%;
+      min-height: 52px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #c6afff 0%, #a98df7 100%);
+      color: #100f18;
+      font-size: 16px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 10px 28px rgba(169, 141, 247, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      transition: transform var(--ease), filter var(--ease), box-shadow var(--ease);
+    }
+
+    .primary-cta:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+      box-shadow: 0 14px 36px rgba(169, 141, 247, 0.38);
+    }
+
+    .primary-cta:disabled { opacity: 0.65; cursor: not-allowed; }
+    .primary-cta--rect { border-radius: 16px; }
+
+    .secondary-btn {
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all var(--ease);
+      white-space: nowrap;
+    }
+
+    .secondary-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: var(--border-strong); }
+
+    .purple-btn {
+      min-height: 42px;
+      padding: 0 20px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #8e6df6 0%, #6d4de0 100%);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(122, 86, 236, 0.34);
+      transition: all var(--ease);
+      white-space: nowrap;
+    }
+
+    .purple-btn:hover { filter: brightness(1.1); }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+
+    .status-pill i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.is-ok { color: #9cf2c6; background: rgba(60, 216, 138, 0.12); }
+    .status-pill.is-ok i { background: var(--ok); box-shadow: 0 0 8px rgba(60, 216, 138, 0.65); }
+    .status-pill.is-accent { color: #dfd3ff; background: var(--accent-soft); }
+    .status-pill.is-accent i { background: var(--accent); box-shadow: 0 0 8px rgba(182, 156, 255, 0.7); }
+    .status-pill.is-warn { color: #ffb4b4; background: rgba(255, 148, 148, 0.12); }
+    .status-pill.is-warn i { background: var(--warn); }
+
+    .gate-banner {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(255, 148, 148, 0.10);
+      border: 1px solid rgba(255, 148, 148, 0.34);
+      color: #ffbcbc;
+      font-size: 13px;
+      line-height: 1.45;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .video-thumb {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f0f17;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform var(--ease), border-color var(--ease);
+    }
+
+    .video-thumb:hover { border-color: var(--accent-border); transform: scale(1.015); }
+    .video-thumb img, .video-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    .video-thumb video { opacity: 0; z-index: 2; transition: opacity 240ms ease; }
+    .video-thumb video.is-ready { opacity: 1; }
+
+    .play-circle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(10, 10, 16, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(8px);
+      display: grid;
+      place-items: center;
+      color: #fff;
+    }
+
+    .dur-badge {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      z-index: 3;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.72);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #e6e6f0;
+    }
+
+    .thumb-cap {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      z-index: 3;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.68);
+      font-size: 11px;
+      color: #f0f0f8;
+    }
+
+    /* ================= SCREEN 01: 任务台 (Anchored to Image 1) ================= */
+    .screen-home {
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 24px;
+    }
+
+    .home-left {
+      width: 274px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .home-left::-webkit-scrollbar { display: none; }
+
+    .unit-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .unit-pill {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid transparent;
+      color: var(--text-2);
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      transition: all var(--ease);
+    }
+
+    .unit-pill:hover:not(.is-active) { background: rgba(255, 255, 255, 0.11); color: #fff; }
+
+    .unit-pill.is-active {
+      background: var(--pill-active-bg);
+      color: var(--pill-active-ink);
+      font-weight: 500;
+      box-shadow: 0 6px 20px rgba(241, 239, 251, 0.14);
+    }
+
+    .unit-pill__num { font-family: var(--font-mono); font-size: 13px; opacity: 0.72; }
+    .unit-pill.is-active .unit-pill__num { opacity: 1; font-weight: 600; }
+
+    .unit-pill__tag {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(182, 156, 255, 0.18);
+      color: #d9cbff;
+    }
+
+    .unit-pill.is-active .unit-pill__tag {
+      background: rgba(110, 78, 224, 0.15);
+      color: #5b3ad1;
+    }
+
+    .thumb-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .home-right {
+      width: 428px;
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .home-right::-webkit-scrollbar { display: none; }
+
+    .unit-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .unit-code {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      color: var(--text-2);
+    }
+
+    .online-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .green-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px rgba(60, 216, 138, 0.65);
+    }
+
+    .battery-box { text-align: right; }
+    .battery-val { font-family: var(--font-mono); font-size: 24px; font-weight: 500; line-height: 1; }
+    .battery-val span { font-size: 13px; color: var(--text-2); margin-left: 1px; }
+    .battery-bar { width: 56px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); margin-top: 7px; overflow: hidden; margin-left: auto; }
+    .battery-bar i { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+
+    .prompt-area-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 150px;
+    }
+
+    .prompt-area {
+      flex: 1;
+      width: 100%;
+      min-height: 128px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid var(--border);
+      color: #fff;
+      font-size: 16px;
+      line-height: 1.55;
+      resize: none;
+      transition: border-color var(--ease), background var(--ease);
+    }
+
+    .prompt-area:focus { background: rgba(255, 255, 255, 0.08); border-color: var(--accent-border); }
+    .prompt-area::placeholder { color: var(--muted); }
+
+    .quick-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-tag {
+      min-height: 30px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-2);
+      transition: all var(--ease);
+    }
+
+    .preset-tag:hover { background: rgba(255, 255, 255, 0.12); color: #fff; border-color: var(--border-strong); }
+
+    /* Compact Multi-Robot Live Queue Strip inside Home Right */
+    .queue-box {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .queue-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .queue-row {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      font-size: 13px;
+      transition: all var(--ease);
+    }
+
+    .queue-row:hover { border-color: var(--accent-border); background: rgba(169, 141, 247, 0.09); }
+
+    /* ================= SCREEN 02: 执行配置 (Anchored to Image 2) ================= */
+    .screen-config {
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 24px;
+    }
+
+    .config-left {
+      width: 348px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .config-left::-webkit-scrollbar { display: none; }
+
+    .card-sec-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      margin-bottom: 10px;
+    }
+
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .avatar-card {
+      position: relative;
+      border-radius: 14px;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      transition: all var(--ease);
+    }
+
+    .avatar-card:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.08); }
+    .avatar-card.is-active {
+      border-color: var(--accent);
+      background: rgba(169, 141, 247, 0.14);
+      box-shadow: 0 0 20px rgba(169, 141, 247, 0.20);
+    }
+
+    .avatar-card img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 10px;
+      flex-shrink: 0;
+      background: #0d0d14;
+    }
+
+    .avatar-card__meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .avatar-card__code { font-family: var(--font-mono); font-size: 12px; color: #fff; font-weight: 500; }
+    .avatar-card__sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .avatar-check {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #100f18;
+      display: none;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .avatar-card.is-active .avatar-check { display: grid; }
+
+    .video-collage { display: flex; flex-direction: column; gap: 10px; }
+    .video-collage__row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .config-right {
+      width: min(620px, 58%);
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .config-right::-webkit-scrollbar { display: none; }
+
+    .confirm-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .confirm-head h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .ai-bubble {
+      padding: 12px 15px;
+      border-radius: 14px;
+      background: rgba(169, 141, 247, 0.10);
+      border: 1px solid rgba(186, 162, 255, 0.28);
+      font-size: 13px;
+      color: #e4dcff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .task-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 15px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid var(--border);
+      font-size: 14px;
+      color: #fff;
+      flex-wrap: wrap;
+    }
+
+    .option-rows { display: flex; flex-direction: column; gap: 11px; }
+
+    .opt-row {
+      display: grid;
+      grid-template-columns: 90px 1fr;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 9px 7px 14px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.075);
+    }
+
+    .opt-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+
+    .opt-label svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+    .opt-group {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 8px;
+    }
+
+    .opt-btn {
+      min-height: 42px;
+      padding: 0 12px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #d6d6e6;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all var(--ease);
+      white-space: nowrap;
+    }
+
+    .opt-btn:hover:not(:disabled):not(.is-active) { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .opt-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .opt-btn.is-active {
+      background: var(--pill-active-bg);
+      border-color: var(--pill-active-bg);
+      color: var(--pill-active-ink);
+      font-weight: 500;
+      box-shadow: 0 6px 18px rgba(181, 155, 255, 0.22);
+    }
+
+    /* ================= SCREEN 03: 刷入小盒子 (Anchored to Image 3) ================= */
+    .screen-sync {
+      position: relative;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 24px 36px;
+      border-radius: 24px;
+      overflow: hidden;
+      background: #07070b;
+      border: 1px solid var(--border);
+    }
+
+    .sync-visual { position: absolute; inset: 0; pointer-events: none; }
+    .sync-visual img { width: 100%; height: 100%; object-fit: cover; object-position: left center; display: block; }
+    .sync-visual::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(7, 7, 11, 0.06) 0%, rgba(7, 7, 11, 0.22) 44%, rgba(7, 7, 11, 0.88) 76%, rgba(7, 7, 11, 0.96) 100%);
+    }
+
+    .pod-pulse {
+      position: absolute;
+      left: 31%;
+      top: 68%;
+      width: 112px;
+      height: 112px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1.5px solid rgba(182, 156, 255, 0.62);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .pod-pulse.is-animating { animation: podRipple 2s ease-out infinite; }
+    @keyframes podRipple {
+      0% { transform: translate(-50%, -50%) scale(0.42); opacity: 0.9; }
+      100% { transform: translate(-50%, -50%) scale(1.85); opacity: 0; }
+    }
+
+    .sync-arch-dock {
+      position: absolute;
+      left: 28px;
+      bottom: 24px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: rgba(14, 14, 20, 0.78);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .arch-node { display: inline-flex; align-items: center; gap: 6px; }
+    .arch-node.is-on { color: #fff; font-weight: 500; }
+    .arch-node.is-on i { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .arch-node i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+    .arch-arrow { color: var(--muted); font-family: var(--font-mono); }
+
+    .sync-card {
+      position: relative;
+      z-index: 2;
+      width: 456px;
+      max-height: 100%;
+      overflow-y: auto;
+      scrollbar-width: none;
+      padding: 30px 30px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .sync-card::-webkit-scrollbar { display: none; }
+
+    .tl-stack {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .tl-stack::before {
+      content: '';
+      position: absolute;
+      left: 11px;
+      top: 14px;
+      bottom: 14px;
+      width: 1.5px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .tl-item {
+      position: relative;
+      display: grid;
+      grid-template-columns: 24px 1fr auto;
+      align-items: start;
+      gap: 14px;
+      color: var(--muted);
+    }
+
+    .tl-item.is-done, .tl-item.is-now { color: var(--text); }
+
+    .tl-node {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #14141d;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      z-index: 1;
+    }
+
+    .tl-item.is-done .tl-node { background: var(--accent); border-color: var(--accent); color: #100f18; font-weight: 700; }
+    .tl-item.is-now .tl-node { border-color: var(--accent); box-shadow: 0 0 14px rgba(182, 156, 255, 0.72); }
+    .tl-item.is-now .tl-node::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+    .tl-label { font-size: 16px; line-height: 24px; display: flex; align-items: center; gap: 10px; }
+    .tl-num { font-family: var(--font-mono); font-size: 14px; opacity: 0.65; }
+    .tl-right { font-family: var(--font-mono); font-size: 14px; line-height: 24px; color: var(--accent); }
+    .tl-progress-wrap { grid-column: 2 / 4; margin-top: -10px; }
+    .tl-progress-track { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .tl-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8b68f5 0%, #c8b2ff 100%); box-shadow: 0 0 14px rgba(181, 155, 255, 0.7); transition: width 220ms linear; }
+
+    .skill-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .skill-chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+    }
+
+    .skill-chip.is-ready {
+      border-color: rgba(182, 156, 255, 0.35);
+      color: #e4dcff;
+      background: rgba(169, 141, 247, 0.10);
+    }
+
+    .sync-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sync-sub-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* ================= SCREEN 04: 实时执行 (Anchored to Image 4) ================= */
+    .screen-live {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .cinema-box {
+      position: relative;
+      width: min(1060px, 100%);
+      flex: 1;
+      min-height: 0;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #0a0a10;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.62);
+    }
+
+    .cinema-media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .cinema-media--still { animation: slowPush 14s ease-in-out infinite alternate; }
+    .cinema-media--still.is-paused { animation-play-state: paused; }
+    @keyframes slowPush { from { transform: scale(1.0); } to { transform: scale(1.06); } }
+
+    .cinema-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 2; opacity: 0; transition: opacity 280ms ease; }
+    .cinema-video.is-ready { opacity: 1; }
+
+    .cinema-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: linear-gradient(0deg, rgba(8, 8, 13, 0.86) 0%, transparent 30%, transparent 78%, rgba(8, 8, 13, 0.56) 100%);
+    }
+
+    .live-badge {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      z-index: 4;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(12, 12, 18, 0.70);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .live-badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .live-badge.is-done i { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .live-badge.is-preview i { background: var(--muted); box-shadow: none; }
+
+    .chapter-tabs {
+      position: absolute;
+      top: 16px;
+      right: 18px;
+      z-index: 4;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .chapter-btn {
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(12, 12, 18, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+      font-size: 12px;
+      color: var(--text-2);
+      transition: all var(--ease);
+    }
+
+    .chapter-btn:hover:not(.is-active) { color: #fff; border-color: rgba(255, 255, 255, 0.32); }
+    .chapter-btn.is-active {
+      background: var(--pill-active-bg);
+      border-color: var(--pill-active-bg);
+      color: var(--pill-active-ink);
+      font-weight: 500;
+    }
+
+    .player-controls {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 14px;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .icon-ctl {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.09);
+      transition: background var(--ease);
+    }
+
+    .icon-ctl:hover { background: rgba(255, 255, 255, 0.2); }
+    .time-code { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .scrub-track { flex: 1; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); position: relative; cursor: pointer; }
+    .scrub-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8e6df6 0%, #c6afff 100%); position: relative; }
+    .scrub-fill::after { content: ''; position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(181, 155, 255, 0.85); }
+
+    .spec-dock {
+      width: min(1060px, 100%);
+      min-height: 64px;
+      padding: 10px 20px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .spec-dock__text { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); }
+    .spec-dock__actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    /* ================= SCREEN 05: 设备与小盒子管理 ================= */
+    .screen-devices {
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .screen-devices::-webkit-scrollbar { display: none; }
+
+    .devices-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .devices-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .dev-card {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      transition: border-color var(--ease);
+    }
+
+    .dev-card.is-selected { border-color: var(--accent-border); }
+
+    .dev-card__top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .dev-card__top img {
+      width: 58px;
+      height: 58px;
+      border-radius: 14px;
+      object-fit: cover;
+      background: #0d0d14;
+      border: 1px solid var(--border);
+    }
+
+    .dev-specs {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .dev-spec-row { display: flex; justify-content: space-between; gap: 10px; }
+    .dev-spec-row span:first-child { color: var(--muted); }
+
+    /* ================= Bottom End-to-End Flow Stepper ================= */
+    .flow-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 18px;
+      border-radius: 14px;
+      background: rgba(16, 16, 23, 0.78);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      font-size: 12px;
+    }
+
+    .flow-steps {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .flow-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: var(--muted);
+      transition: all var(--ease);
+    }
+
+    .flow-step:hover:not(.is-now) { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .flow-step.is-done { color: #b8f3d4; }
+    .flow-step.is-now { color: #fff; background: var(--accent-soft); border: 1px solid var(--accent-border); }
+    .flow-sep { color: rgba(255, 255, 255, 0.2); font-family: var(--font-mono); }
+
+    /* ================= Add New SkillBox Modal ================= */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(5, 5, 10, 0.72);
+      backdrop-filter: blur(10px);
+      display: none;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .modal-mask.is-open { display: grid; }
+
+    .modal-box {
+      width: min(440px, 100%);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .modal-field input {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .live-telemetry {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 58px;
+      z-index: 4;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .lt-step {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(12, 12, 18, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .lt-step.is-done {
+      border-color: rgba(60, 216, 138, 0.42);
+      color: #c5f7dd;
+    }
+
+    .lt-step.is-now {
+      border-color: var(--accent-border);
+      background: rgba(28, 22, 46, 0.74);
+      color: #fff;
+    }
+
+    .live-log {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #cfc6f7;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(169, 141, 247, 0.09);
+      border: 1px solid rgba(186, 162, 255, 0.24);
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .toast-bar {
+      position: fixed;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      z-index: 30;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(24, 22, 36, 0.94);
+      border: 1px solid var(--accent-border);
+      color: #f3f0ff;
+      font-size: 13px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+
+    .toast-bar.is-show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 1080px) {
+      .app { padding: 12px 16px; }
+      .topbar { grid-template-columns: auto 1fr; }
+      .sim-controls { grid-column: 1 / -1; justify-content: flex-start; }
+      .home-left { width: 224px; }
+      .home-right { width: 364px; }
+      .config-left { width: 288px; }
+      .config-right { width: auto; flex: 1; }
+    }
+
+    @media (max-width: 780px) {
+      html, body { overflow-y: auto; }
+      .app { position: relative; min-height: 100vh; }
+      .screen-home, .screen-config { flex-direction: column; }
+      .home-left, .home-right, .config-left, .config-right, .sync-card { width: 100%; }
+      .opt-row { grid-template-columns: 1fr; }
+      .opt-group { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); }
+      .screen-sync { padding: 16px; min-height: 540px; align-items: flex-end; }
+      .sync-arch-dock { display: none; }
+      .flow-bar { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body data-active-screen="home">
+  <canvas id="bg"></canvas>
+  <div class="bg-atmosphere" aria-hidden="true"></div>
+  <div class="toast-bar" id="toastBar" role="status" aria-live="polite"></div>
+
+  <div class="app">
+    <!-- Top Unified Navigation -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M9.5 19C6.46 19 4 16.76 4 14C4 11.24 6.46 9 9.5 9C12.1 9 13.7 11.5 14 14C14.3 16.5 15.9 19 18.5 19C21.54 19 24 16.76 24 14C24 11.24 21.54 9 18.5 9C15.9 9 14.3 11.5 14 14C13.7 16.5 12.1 19 9.5 19Z" />
+          </svg>
+        </div>
+        <span class="brand-title">SkillBox</span>
+        <span class="brand-clock" id="topClock">12.04 14:00</span>
+      </div>
+
+      <nav class="seg-nav" aria-label="主界面切换">
+        <button type="button" class="seg-tab is-active" data-tab="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10h8M8 14h5"/></svg>
+          任务台
+        </button>
+        <button type="button" class="seg-tab" data-tab="config">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+          执行配置
+        </button>
+        <button type="button" class="seg-tab" data-tab="sync">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/></svg>
+          刷入小盒子
+          <span class="tab-badge" id="syncBadge" style="display:none;">1</span>
+        </button>
+        <button type="button" class="seg-tab" data-tab="live">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6,4 20,12 6,20"/></svg>
+          实时执行
+        </button>
+        <button type="button" class="seg-tab" data-tab="devices">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          设备与盒子
+        </button>
+      </nav>
+
+      <div class="sim-controls">
+        <button type="button" class="sim-pill sim-pill--accent" id="btnSim3h">+3H 自动刷入</button>
+        <button type="button" class="sim-pill sim-pill--accent" id="btnSimJump">跳至 09:00</button>
+        <button type="button" class="sim-pill" id="btnSimReset">重置演示</button>
+      </div>
+    </header>
+
+    <!-- 5 Complete Screens -->
+    <main class="stage">
+      <section class="screen screen-home is-active" id="screen-home"></section>
+      <section class="screen screen-config" id="screen-config"></section>
+      <section class="screen screen-sync" id="screen-sync"></section>
+      <section class="screen screen-live" id="screen-live"></section>
+      <section class="screen screen-devices" id="screen-devices"></section>
+    </main>
+
+    <!-- Bottom End-to-End Flow Stepper -->
+    <footer class="flow-bar" id="flowBar"></footer>
+  </div>
+
+  <!-- Attach New SkillBox Modal -->
+  <div class="modal-mask" id="addBoxModal" aria-label="贴附新外挂小盒子">
+    <div class="glass-card modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:18px;font-weight:500;">贴附新外挂小盒子</h3>
+        <button type="button" class="sim-pill" id="btnCloseModal">关闭</button>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--text-2);line-height:1.5;">
+        将新小盒子磁吸贴到任意现有机器人后背即可立即接入，无需改造本体。
+      </p>
+      <label class="modal-field">
+        <span>部署位置名称</span>
+        <input id="newRobotPlace" type="text" placeholder="例如：二楼洽谈室" value="二楼洽谈室" />
+      </label>
+      <label class="modal-field">
+        <span>小盒子编号</span>
+        <input id="newRobotBox" type="text" value="BOX-A05" />
+      </label>
+      <button type="button" class="primary-cta primary-cta--rect" id="btnConfirmAddBox">完成贴附并在线配对</button>
+    </div>
+  </div>
+
+  <input type="file" id="videoFileInput" accept="video/mp4,video/webm,image/*" hidden />
+
+  <script>
+    (function () {
+      'use strict';
+
+      const HOUR_MS = 3600 * 1000;
+      const INITIAL_SIM_MS = Date.UTC(2026, 11, 4, 14, 0);
+
+      const ICONS = {
+        cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V7z"/><path d="M16 9h2a2.5 2.5 0 0 1 0 5h-2"/></svg>',
+        latte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20c4.5-3 7-7 7-12-4 0-7 2-7 6 0-4-3-6-7-6 0 5 2.5 9 7 12z"/></svg>',
+        shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v6c0 5-3.2 8-7 9-3.8-1-7-4-7-9V6l7-3z"/><path d="M9.5 12.2l1.7 1.8 3.6-3.8"/></svg>',
+        temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 14.8V6a2 2 0 1 0-4 0v8.8a4 4 0 1 0 4 0z"/></svg>',
+        calendar: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
+        upload: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+        play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="7,4 20,12 7,20"/></svg>',
+        pause: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>'
+      };
+
+      const SCENARIOS = {
+        coffee: {
+          id: 'coffee', title: '端咖啡', active: '正在为门口客人端咖啡', done: '已完成端咖啡服务',
+          startH: 9, startM: 0, endH: 10, endM: 0,
+          skills: ['杯型抓取力控', '防洒陀螺稳态', '门口迎宾路径', '定时唤醒触发'],
+          questions: [
+            { key: 'q1', label: '杯型', icon: 'cup', opts: ['陶瓷杯', '外带纸杯', '玻璃杯'] },
+            { key: 'q2', label: '拉花', icon: 'latte', opts: ['标准拉花', '无拉花'] },
+            { key: 'q3', label: '稳妥', icon: 'shield', opts: ['防洒稳端', '均衡'] },
+            { key: 'q4', label: '温度', icon: 'temp', opts: ['65℃ 热', '50℃ 温', '冰饮'] }
+          ]
+        },
+        pantry: {
+          id: 'pantry', title: '整理茶水间', active: '正在整理茶水间并补水', done: '已完成茶水间整理',
+          startH: 10, startM: 30, endH: 11, endM: 0,
+          skills: ['杯具视觉归位', '台面清洁巡检', '饮水余量识别', '静音防碰避障'],
+          questions: [
+            { key: 'q1', label: '范围', icon: 'cup', opts: ['吧台杯具', '全区台面'] },
+            { key: 'q2', label: '补水', icon: 'latte', opts: ['桶装水', '瓶装矿泉水'] },
+            { key: 'q3', label: '节奏', icon: 'shield', opts: ['静音轻放', '效率优先'] },
+            { key: 'q4', label: '回报', icon: 'temp', opts: ['缺料提醒', '完成后汇报'] }
+          ]
+        },
+        meeting: {
+          id: 'meeting', title: '会议室递送', active: '正在为会议室递送饮品与资料', done: '已完成会议室递送',
+          startH: 14, startM: 0, endH: 15, endM: 0,
+          skills: ['轻敲门入场礼仪', '参会人动态避让', '桌位精准摆放', '静默退出归位'],
+          questions: [
+            { key: 'q1', label: '饮品', icon: 'cup', opts: ['矿泉水', '热茶与水'] },
+            { key: 'q2', label: '资料', icon: 'latte', opts: ['6 份', '10 份'] },
+            { key: 'q3', label: '入场', icon: 'shield', opts: ['轻敲门进入', '提前布好'] },
+            { key: 'q4', label: '摆放', icon: 'temp', opts: ['按座位摆放', '放桌中央'] }
+          ]
+        },
+        showroom: {
+          id: 'showroom', title: '展厅迎宾', active: '正在展厅入口迎宾并导览', done: '已完成展厅导览',
+          startH: 9, startM: 30, endH: 11, endM: 30,
+          skills: ['访客朝向识别', '核心展区导览', '双语交互应答', '会客区回位'],
+          questions: [
+            { key: 'q1', label: '语言', icon: 'cup', opts: ['简体中文', '中英双语'] },
+            { key: 'q2', label: '路线', icon: 'latte', opts: ['3 站核心', '5 站全览'] },
+            { key: 'q3', label: '时长', icon: 'shield', opts: ['10 分钟', '20 分钟'] },
+            { key: 'q4', label: '重点', icon: 'temp', opts: ['小盒子方案', '全系产品'] }
+          ]
+        }
+      };
+
+      const INITIAL_ROBOTS = [
+        { id: 'unit-01', num: '01', place: '门口', code: 'UNIT 01', boxId: 'BOX-A01', bat: 94, firmware: 'v2.4.1', scenarioId: 'coffee', preset: '明天 09:00-10:00 给门口客人端咖啡' },
+        { id: 'unit-02', num: '02', place: '茶水间', code: 'UNIT 02', boxId: 'BOX-A02', bat: 88, firmware: 'v2.4.1', scenarioId: 'pantry', preset: '明天 10:30-11:00 整理茶水间杯具并补水' },
+        { id: 'unit-03', num: '03', place: '会议室', code: 'UNIT 03', boxId: 'BOX-A03', bat: 91, firmware: 'v2.4.1', scenarioId: 'meeting', preset: '明天 14:00-15:00 为会议室送水与资料' },
+        { id: 'unit-04', num: '04', place: '展厅', code: 'UNIT 04', boxId: 'BOX-A04', bat: 82, firmware: 'v2.4.0', scenarioId: 'showroom', preset: '明天 09:30-11:30 展厅入口迎宾导览' }
+      ];
+
+      const CHAPTERS = [
+        { id: 'ch-01', short: '01 贴盒接入', dur: '00:14', poster: 'assets/robot-back-box.jpg', mp4: 'assets/01-box-attach.mp4', desc: '外挂小盒子已贴附于机器人背部并完成技能写入' },
+        { id: 'ch-02', short: '02 吧台接咖啡', dur: '00:12', poster: 'assets/robot-pickup-coffee.jpg', mp4: 'assets/02-coffee-pickup.mp4', desc: '按选定杯型与温度要求平稳托起托盘' },
+        { id: 'ch-03', short: '03 走廊端送', dur: '00:16', poster: 'assets/robot-corridor-coffee.jpg', mp4: 'assets/03-coffee-carry.mp4', desc: '防洒稳态穿过办公走廊前往公司门口会客区' },
+        { id: 'ch-04', short: '04 门口奉客', dur: '00:08', poster: 'assets/robot-serve-guest.jpg', mp4: 'assets/04-guest-serve.mp4', desc: '将热咖啡轻放到客人桌面并礼貌退回待命位' }
+      ];
+
+      // ================= Single Source of Truth =================
+      const state = {
+        activeTab: 'home',         // 'home' | 'config' | 'sync' | 'live' | 'devices'
+        robots: INITIAL_ROBOTS.map((r) => ({ ...r })),
+        selectedRobotId: 'unit-01',
+        simNowMs: INITIAL_SIM_MS,
+        drafts: { 'unit-01': '明天 09:00-10:00 给门口客人端咖啡' },
+        tasks: {},                 // robotId -> Task
+        timers: {},                // robotId -> intervalId
+        uploadedMedia: {},         // robotId -> { url, type, name }
+        activeChapterId: 'ch-03',
+        playerPlaying: true,
+        playerSec: 14,
+        playerDur: 96,
+        addModalOpen: false,
+        trainTick: 0,
+        toastMsg: '',
+        toastTimer: null
+      };
+
+      const TRAIN_LOGS = [
+        '正在解析杯型与夹持力矩参数…',
+        '正在仿真防洒陀螺仪平衡步态…',
+        '正在生成公司门口迎宾避障路径…',
+        '正在编译 BOX-A0X 低算力执行指令包…'
+      ];
+
+      function showToast(msg) {
+        if (typeof document === 'undefined') return;
+        const el = document.getElementById('toastBar');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('is-show');
+        if (state.toastTimer) clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => el.classList.remove('is-show'), 2200);
+      }
+
+      const visualFX = { curlSpeed: 0.9, accentBoost: 0.15, gatherPull: 0.5 };
+
+      // ================= Helpers =================
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const dayIdx = (ms) => Math.floor(ms / (24 * HOUR_MS));
+      const getRobot = (id) => state.robots.find((r) => r.id === id) || state.robots[0];
+      const getSc = (id) => SCENARIOS[id] || SCENARIOS.coffee;
+      const getTask = (id) => state.tasks[id] || null;
+      const canEdit = (t) => Boolean(t && (t.status === 'clarifying' || t.status === 'preparing'));
+
+      function fmtClock(ms) {
+        const d = new Date(ms);
+        return `${pad2(d.getUTCMonth() + 1)}.${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+      }
+
+      function fmtRange(sMs, eMs) {
+        const s = new Date(sMs), e = new Date(eMs);
+        return `${pad2(s.getUTCHours())}:${pad2(s.getUTCMinutes())}-${pad2(e.getUTCHours())}:${pad2(e.getUTCMinutes())}`;
+      }
+
+      function fmtWindow(sMs, eMs, nowMs) {
+        const diff = dayIdx(sMs) - dayIdx(nowMs);
+        const d = new Date(sMs);
+        const md = `${pad2(d.getUTCMonth() + 1)}.${pad2(d.getUTCDate())}`;
+        const r = fmtRange(sMs, eMs);
+        if (diff === 1) return `明天 ${r}`;
+        if (diff === 0) return `今日 ${md} ${r}`;
+        return `${md} ${r}`;
+      }
+
+      function parseWindow(text, sc) {
+        const fb = { startH: sc.startH, startM: sc.startM, endH: sc.endH, endM: sc.endM };
+        if (!text) return fb;
+        const m = text.match(/(上午|下午|晚上)?\s*(\d{1,2})(?:[:：](\d{2})|点(?:(\d{1,2})分?)?)\s*(?:到|至|-|—|–|~)\s*(上午|下午|晚上)?\s*(\d{1,2})(?:[:：](\d{2})|点(?:(\d{1,2})分?)?)/);
+        if (!m) return fb;
+        let sh = Number(m[2]), sm = Number(m[3] || m[4] || 0);
+        let eh = Number(m[6]), em = Number(m[7] || m[8] || 0);
+        if ((m[1] === '下午' || m[1] === '晚上') && sh < 12) sh += 12;
+        if (((m[5] || m[1]) === '下午' || (m[5] || m[1]) === '晚上') && eh < 12) eh += 12;
+        if (sh > 23 || eh > 23 || sm > 59 || em > 59 || eh * 60 + em <= sh * 60 + sm) return fb;
+        return { startH: sh, startM: sm, endH: eh, endM: em };
+      }
+
+      function nextDayWin(baseMs, spec) {
+        const d = new Date(baseMs);
+        return {
+          startMs: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, spec.startH, spec.startM),
+          endMs: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, spec.endH, spec.endM)
+        };
+      }
+
+      function ensureFeasible(startMs, endMs, earliestMs) {
+        let s = startMs, e = endMs, adjusted = false;
+        while (s < earliestMs) { s += 24 * HOUR_MS; e += 24 * HOUR_MS; adjusted = true; }
+        return { startMs: s, endMs: e, adjusted };
+      }
+
+      function esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function statusInfo(t) {
+        if (!t) return { text: '在线待命', cls: 'is-ok', short: '待命' };
+        if (t.status === 'clarifying') return { text: '待确认细节', cls: 'is-warn', short: '待确认' };
+        if (t.status === 'preparing') return { text: '云端训练 03H', cls: 'is-accent', short: '训练中' };
+        if (t.status === 'flashing') return { text: `刷入 ${t.flashProgress}%`, cls: 'is-accent', short: '刷入中' };
+        if (t.status === 'ready') return t.missedWindow ? { text: '已错过窗口', cls: 'is-warn', short: '已错过' } : { text: `就绪 · ${fmtClock(t.serviceStartMs).split(' ')[1]}`, cls: 'is-ok', short: '已就绪' };
+        if (t.status === 'executing') return { text: '执行中 · LIVE', cls: 'is-ok', short: '执行中' };
+        return { text: '已完成', cls: 'is-ok', short: '已完成' };
+      }
+
+      function clearTimer(robotId) {
+        if (state.timers[robotId]) {
+          clearInterval(state.timers[robotId]);
+          delete state.timers[robotId];
+        }
+      }
+
+      // ================= Core Transitions =================
+      function selectRobot(id, targetTab) {
+        state.selectedRobotId = id;
+        if (targetTab) state.activeTab = targetTab;
+        render();
+      }
+
+      function setTab(tab) {
+        state.activeTab = tab;
+        render();
+      }
+
+      function ensureTaskFor(robotId) {
+        const robot = getRobot(robotId);
+        const sc = getSc(robot.scenarioId);
+        const existing = getTask(robotId);
+        const area = document.getElementById('homePrompt');
+        const draftSource = (robotId === state.selectedRobotId && area) ? area.value : state.drafts[robotId];
+        const txt = (draftSource || '').trim() || robot.preset;
+        state.drafts[robotId] = txt;
+
+        if (existing) {
+          if (existing.status === 'clarifying') {
+            existing.prompt = txt;
+            const raw = nextDayWin(existing.createdAtMs, parseWindow(txt, sc));
+            const f = ensureFeasible(raw.startMs, raw.endMs, state.simNowMs + 3 * HOUR_MS);
+            existing.serviceStartMs = f.startMs;
+            existing.serviceEndMs = f.endMs;
+            existing.missedWindow = false;
+            existing.gate = null;
+          }
+          return existing;
+        }
+
+        const raw = nextDayWin(state.simNowMs, parseWindow(txt, sc));
+        const f = ensureFeasible(raw.startMs, raw.endMs, state.simNowMs + 3 * HOUR_MS);
+        const params = {};
+        sc.questions.forEach((q) => { params[q.key] = q.opts[0]; });
+        const task = {
+          robotId: robot.id,
+          robotCode: robot.code,
+          robotPlace: robot.place,
+          boxId: robot.boxId,
+          scenarioId: sc.id,
+          prompt: txt,
+          createdAtMs: state.simNowMs,
+          confirmedAtMs: null,
+          readyAtMs: null,
+          flashedAtMs: null,
+          completedAtMs: null,
+          serviceStartMs: f.startMs,
+          serviceEndMs: f.endMs,
+          status: 'clarifying',
+          params,
+          flashProgress: 0,
+          missedWindow: false,
+          gate: null
+        };
+        state.tasks[robotId] = task;
+        return task;
+      }
+
+      function submitCommand() {
+        const t = ensureTaskFor(state.selectedRobotId);
+        state.activeTab = 'config';
+        showToast(`已解析指令，请确认 ${t.boxId} 的 4 项执行细节`);
+        render();
+      }
+
+      function setParam(robotId, key, val) {
+        const t = getTask(robotId) || ensureTaskFor(robotId);
+        if (!canEdit(t)) return;
+        const q = getSc(t.scenarioId).questions.find((x) => x.key === key);
+        if (!q || !q.opts.includes(val)) return;
+        t.params[key] = val;
+        showToast(`已更新${q.label}：${val}`);
+        render();
+      }
+
+      function confirmAndTrain(robotId) {
+        const t = getTask(robotId) || ensureTaskFor(robotId);
+        if (t.status !== 'clarifying') { state.activeTab = 'sync'; render(); return; }
+        const sc = getSc(t.scenarioId);
+        const raw = nextDayWin(t.createdAtMs, parseWindow(t.prompt, sc));
+        const f = ensureFeasible(raw.startMs, raw.endMs, state.simNowMs + 3 * HOUR_MS);
+        t.serviceStartMs = f.startMs;
+        t.serviceEndMs = f.endMs;
+        t.confirmedAtMs = state.simNowMs;
+        t.readyAtMs = state.simNowMs + 3 * HOUR_MS;
+        t.status = 'preparing';
+        t.flashProgress = 0;
+        t.flashedAtMs = null;
+        t.completedAtMs = null;
+        t.missedWindow = false;
+        t.gate = null;
+        state.activeTab = 'sync';
+        showToast(`已确认细节，云端开始自动训练并准备刷入 ${t.boxId}`);
+        render();
+      }
+
+      function reopenForReedit(robotId) {
+        const t = getTask(robotId);
+        if (!t) return;
+        if (!(t.status === 'ready' || (t.status === 'preparing' && t.missedWindow))) return;
+        clearTimer(robotId);
+        const sc = getSc(t.scenarioId);
+        const raw = nextDayWin(state.simNowMs, parseWindow(t.prompt, sc));
+        const f = ensureFeasible(raw.startMs, raw.endMs, state.simNowMs + 3 * HOUR_MS);
+        t.serviceStartMs = f.startMs;
+        t.serviceEndMs = f.endMs;
+        t.status = 'clarifying';
+        t.confirmedAtMs = null;
+        t.readyAtMs = null;
+        t.flashProgress = 0;
+        t.flashedAtMs = null;
+        t.completedAtMs = null;
+        t.missedWindow = false;
+        t.gate = '已重新开放修改：确认后需重新完成 3 小时训练并刷入盒子';
+        state.activeTab = 'config';
+        render();
+      }
+
+      function finishFlash(t) {
+        clearTimer(t.robotId);
+        t.flashProgress = 100;
+        t.flashedAtMs = state.simNowMs;
+        t.gate = null;
+        if (state.simNowMs >= t.serviceStartMs && state.simNowMs < t.serviceEndMs) {
+          t.status = 'executing'; t.missedWindow = false;
+        } else if (state.simNowMs >= t.serviceEndMs) {
+          t.status = 'ready'; t.missedWindow = true; t.gate = '已刷入，但原定窗口已结束，未补执行';
+        } else {
+          t.status = 'ready'; t.missedWindow = false;
+        }
+      }
+
+      function startFlash(t, immediate) {
+        clearTimer(t.robotId);
+        t.status = 'flashing';
+        t.flashProgress = 18;
+        t.gate = null;
+        render();
+        const reduced = immediate || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (reduced) { finishFlash(t); render(); return; }
+        state.timers[t.robotId] = setInterval(() => {
+          t.flashProgress = Math.min(100, t.flashProgress + 18);
+          if (t.flashProgress >= 100) finishFlash(t);
+          render();
+        }, 200);
+      }
+
+      function evaluateClock(nowMs, allowFlash, immediateFlash) {
+        Object.values(state.tasks).forEach((t) => {
+          if (!t) return;
+          if (t.status === 'clarifying') {
+            if (nowMs >= t.serviceEndMs) { t.missedWindow = true; t.gate = '细节未确认，已错过原时段'; }
+            else if (nowMs >= t.serviceStartMs) { t.gate = '细节未确认，机器人不会执行'; }
+            else { t.gate = '请先确认 4 项细节再启动云端训练'; }
+          } else if (t.status === 'preparing') {
+            if (allowFlash && t.readyAtMs !== null && nowMs >= t.readyAtMs) {
+              startFlash(t, immediateFlash);
+            } else if (nowMs >= t.serviceEndMs) {
+              t.missedWindow = true; t.gate = `未完成刷入 ${t.boxId}，已错过原时段`;
+            } else if (nowMs >= t.serviceStartMs) {
+              t.gate = `技能尚未刷入 ${t.boxId}，禁止执行（请先点击 +3H 自动刷入）`;
+            }
+          } else if (t.status === 'ready' && !t.missedWindow) {
+            if (nowMs >= t.serviceStartMs && nowMs < t.serviceEndMs) {
+              t.status = 'executing'; t.gate = null;
+            } else if (nowMs >= t.serviceEndMs) {
+              t.status = 'completed'; t.completedAtMs = t.serviceEndMs; t.gate = null;
+            }
+          } else if (t.status === 'executing' && nowMs >= t.serviceEndMs) {
+            t.status = 'completed'; t.completedAtMs = t.serviceEndMs; t.gate = null;
+          }
+        });
+      }
+
+      function advance3Hours(immediateFlash) {
+        state.simNowMs += 3 * HOUR_MS;
+        evaluateClock(state.simNowMs, true, Boolean(immediateFlash));
+        const cur = getTask(state.selectedRobotId);
+        if (cur && (cur.status === 'flashing' || cur.status === 'ready')) state.activeTab = 'sync';
+        render();
+      }
+
+      function nextJumpTargetMs() {
+        const cur = getTask(state.selectedRobotId);
+        if (cur && cur.serviceStartMs > state.simNowMs) return cur.serviceStartMs;
+        const others = Object.values(state.tasks).filter((t) => t && t.serviceStartMs > state.simNowMs).sort((a, b) => a.serviceStartMs - b.serviceStartMs);
+        if (others.length) return others[0].serviceStartMs;
+        return nextDayWin(state.simNowMs, getSc(getRobot(state.selectedRobotId).scenarioId)).startMs;
+      }
+
+      function jumpToWindow() {
+        const target = nextJumpTargetMs();
+        if (target > state.simNowMs) state.simNowMs = target;
+        evaluateClock(state.simNowMs, false, false);
+        const cur = getTask(state.selectedRobotId);
+        if (cur && cur.status === 'executing') {
+          state.activeTab = 'live';
+          state.activeChapterId = 'ch-03';
+          state.playerPlaying = true;
+        }
+        render();
+      }
+
+      function markDone(robotId) {
+        const t = getTask(robotId);
+        if (!t || t.status !== 'executing') return;
+        t.status = 'completed';
+        t.completedAtMs = state.simNowMs;
+        t.gate = null;
+        state.activeChapterId = 'ch-04';
+        render();
+      }
+
+      function attachNewBox(place, boxId) {
+        const idx = state.robots.length + 1;
+        const num = pad2(idx);
+        const id = `unit-${num}`;
+        const cleanPlace = (place || '').trim() || `新区域 ${num}`;
+        const cleanBox = (boxId || '').trim().toUpperCase() || `BOX-A${num}`;
+        state.robots.push({
+          id,
+          num,
+          place: cleanPlace,
+          code: `UNIT ${num}`,
+          boxId: cleanBox,
+          bat: 100,
+          firmware: 'v2.4.1',
+          scenarioId: 'coffee',
+          preset: `明天 09:00-10:00 给${cleanPlace}客人端咖啡`
+        });
+        state.selectedRobotId = id;
+        state.drafts[id] = `明天 09:00-10:00 给${cleanPlace}客人端咖啡`;
+        state.addModalOpen = false;
+        state.activeTab = 'home';
+        render();
+      }
+
+      function resetAll() {
+        Object.keys(state.timers).forEach(clearTimer);
+        if (typeof URL !== 'undefined') {
+          Object.values(state.uploadedMedia).forEach((m) => { if (m && m.url) URL.revokeObjectURL(m.url); });
+        }
+        state.robots = INITIAL_ROBOTS.map((r) => ({ ...r }));
+        state.activeTab = 'home';
+        state.selectedRobotId = 'unit-01';
+        state.simNowMs = INITIAL_SIM_MS;
+        state.tasks = {};
+        state.uploadedMedia = {};
+        state.activeChapterId = 'ch-03';
+        state.addModalOpen = false;
+        state.drafts = { 'unit-01': '明天 09:00-10:00 给门口客人端咖啡' };
+        render();
+      }
+
+      // ================= Screen Renderers =================
+      function renderTopbar() {
+        document.body.dataset.activeScreen = state.activeTab;
+        document.getElementById('topClock').textContent = fmtClock(state.simNowMs);
+        document.getElementById('btnSimJump').textContent = `跳至 ${fmtClock(nextJumpTargetMs()).split(' ')[1]}`;
+
+        const activeTasks = Object.values(state.tasks).filter(Boolean).length;
+        const badge = document.getElementById('syncBadge');
+        badge.style.display = activeTasks > 0 ? 'inline-flex' : 'none';
+        badge.textContent = String(activeTasks);
+
+        document.querySelectorAll('.seg-tab').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.tab === state.activeTab);
+        });
+        document.querySelectorAll('.screen').forEach((sec) => {
+          sec.classList.toggle('is-active', sec.id === `screen-${state.activeTab}`);
+        });
+        document.getElementById('addBoxModal').classList.toggle('is-open', state.addModalOpen);
+      }
+
+      function renderHome() {
+        const el = document.getElementById('screen-home');
+        const robot = getRobot(state.selectedRobotId);
+        const task = getTask(robot.id);
+        const info = statusInfo(task);
+        const isLocked = Boolean(task && task.status !== 'clarifying');
+        const val = isLocked ? task.prompt : (state.drafts[robot.id] ?? robot.preset);
+        const activeTaskList = Object.values(state.tasks).filter(Boolean);
+
+        el.innerHTML = `
+          <aside class="glass-card home-left">
+            <div class="unit-stack">
+              ${state.robots.map((r) => {
+                const rt = getTask(r.id);
+                const rInfo = statusInfo(rt);
+                return `
+                  <button type="button" class="unit-pill ${r.id === robot.id ? 'is-active' : ''}" data-unit="${r.id}">
+                    <span class="unit-pill__num">${r.num}</span>
+                    <span>${esc(r.place)}</span>
+                    ${rt ? `<span class="unit-pill__tag">${esc(rInfo.short)}</span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="thumb-stack">
+              ${CHAPTERS.slice(0, 3).map((c) => `
+                <button type="button" class="video-thumb" data-open-chapter="${c.id}">
+                  <img src="${c.poster}" alt="${esc(c.short)}" />
+                  <video src="${c.mp4}" autoplay muted loop playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>
+                  <span class="play-circle">${ICONS.play}</span>
+                  <span class="thumb-cap">${esc(c.short)}</span>
+                  <span class="dur-badge">${c.dur}</span>
+                </button>
+              `).join('')}
+            </div>
+          </aside>
+
+          <section class="glass-card home-right">
+            <div>
+              <div class="unit-head">
+                <div>
+                  <div class="unit-code">${esc(robot.code)} · ${esc(robot.boxId)}</div>
+                  <div class="online-row"><span class="green-dot"></span><span>${esc(info.text)}</span></div>
+                </div>
+                <div class="battery-box">
+                  <div class="battery-val">${robot.bat}<span>%</span></div>
+                  <div class="battery-bar"><i style="width:${robot.bat}%"></i></div>
+                </div>
+              </div>
+              ${task && task.gate ? `<div class="gate-banner" style="margin-top:12px;"><span>${esc(task.gate)}</span></div>` : ''}
+            </div>
+
+            <div class="prompt-area-wrap">
+              <textarea id="homePrompt" class="prompt-area" placeholder="${esc(robot.preset)}" ${isLocked ? 'readonly' : ''}>${esc(val)}</textarea>
+              ${!isLocked ? `
+                <div class="quick-presets">
+                  <button type="button" class="preset-tag" data-fill-prompt="${esc(robot.preset)}">默认：${esc(getSc(robot.scenarioId).title)}</button>
+                  <button type="button" class="preset-tag" data-fill-prompt="明天 08:30-09:30 给门口 VIP 客人端一杯手冲咖啡">VIP 08:30 端咖啡</button>
+                  <button type="button" class="preset-tag" data-fill-prompt="明天下午 14:00-15:00 给会议室送热咖啡与矿泉水">下午 14:00 送饮品</button>
+                </div>
+              ` : ''}
+            </div>
+
+            ${activeTaskList.length > 0 ? `
+              <div class="queue-box">
+                <div class="queue-head">
+                  <span>多机任务队列（${activeTaskList.length}）</span>
+                  <span>切机不丢进度</span>
+                </div>
+                ${activeTaskList.map((t) => {
+                  const ti = statusInfo(t);
+                  return `
+                    <button type="button" class="queue-row" data-jump-task="${t.robotId}">
+                      <span><strong>${esc(t.robotCode)}</strong> · ${esc(getSc(t.scenarioId).title)} · ${esc(fmtWindow(t.serviceStartMs, t.serviceEndMs, state.simNowMs))}</span>
+                      <span class="status-pill ${ti.cls}"><i></i>${esc(ti.short)}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+
+            ${!task || task.status === 'clarifying'
+              ? `<button type="button" class="primary-cta" id="btnHomeSend">发送并进入细节确认</button>`
+              : `<button type="button" class="primary-cta" data-tab="${task.status === 'executing' || task.status === 'completed' ? 'live' : 'sync'}">${task.status === 'executing' ? '进入实时执行画面' : '查看训练与刷入进度'}</button>`}
+          </section>
+        `;
+      }
+
+      function renderConfig() {
+        const el = document.getElementById('screen-config');
+        const robot = getRobot(state.selectedRobotId);
+        const sc = getSc(robot.scenarioId);
+        const rawDraft = state.drafts[robot.id] || robot.preset;
+        const previewWin = nextDayWin(state.simNowMs, parseWindow(rawDraft, sc));
+        const task = getTask(robot.id) || {
+          robotId: robot.id,
+          boxId: robot.boxId,
+          scenarioId: sc.id,
+          prompt: rawDraft,
+          serviceStartMs: previewWin.startMs,
+          serviceEndMs: previewWin.endMs,
+          status: 'clarifying',
+          params: Object.fromEntries(sc.questions.map((q) => [q.key, q.opts[0]])),
+          gate: null
+        };
+        const editable = task.status === 'clarifying' || task.status === 'preparing';
+        const feas = task.status === 'clarifying'
+          ? ensureFeasible(task.serviceStartMs, task.serviceEndMs, state.simNowMs + 3 * HOUR_MS)
+          : { startMs: task.serviceStartMs, endMs: task.serviceEndMs, adjusted: false };
+        const winText = fmtWindow(feas.startMs, feas.endMs, state.simNowMs);
+
+        el.innerHTML = `
+          <aside class="glass-card config-left">
+            <div>
+              <div class="card-sec-title">
+                <span>选择机器人（${state.robots.length}）</span>
+                <button type="button" class="preset-tag" data-tab="devices">管理盒子</button>
+              </div>
+              <div class="avatar-grid">
+                ${state.robots.map((r) => {
+                  const rt = getTask(r.id);
+                  return `
+                    <button type="button" class="avatar-card ${r.id === robot.id ? 'is-active' : ''}" data-unit="${r.id}">
+                      <span class="avatar-check">✓</span>
+                      <img src="assets/robot-bust.jpg" alt="${esc(r.code)}" />
+                      <div class="avatar-card__meta">
+                        <span class="avatar-card__code">${esc(r.boxId)}</span>
+                        <span class="avatar-card__sub">${esc(r.place)}${rt ? ` · ${esc(statusInfo(rt).short)}` : ''}</span>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="video-collage">
+              <div class="card-sec-title" style="margin-bottom:2px;"><span>动作场景预览</span></div>
+              <button type="button" class="video-thumb" data-open-chapter="ch-02">
+                <img src="${CHAPTERS[1].poster}" alt="接取咖啡" />
+                <span class="play-circle">${ICONS.play}</span>
+                <span class="thumb-cap">02 吧台接咖啡</span>
+                <span class="dur-badge">00:12</span>
+              </button>
+              <div class="video-collage__row">
+                <button type="button" class="video-thumb" data-open-chapter="ch-04">
+                  <img src="${CHAPTERS[3].poster}" alt="门口奉客" />
+                  <span class="play-circle" style="width:28px;height:28px;">${ICONS.play}</span>
+                  <span class="dur-badge">00:08</span>
+                </button>
+                <button type="button" class="video-thumb" data-open-chapter="ch-03">
+                  <img src="${CHAPTERS[2].poster}" alt="走廊端送" />
+                  <span class="play-circle" style="width:28px;height:28px;">${ICONS.play}</span>
+                  <span class="dur-badge">00:16</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <section class="glass-card config-right">
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="confirm-head">
+                <h2><span style="color:var(--accent);">✓</span> 细节确认</h2>
+                <span class="status-pill ${statusInfo(getTask(robot.id)).cls}"><i></i>${esc(statusInfo(getTask(robot.id)).text)}</span>
+              </div>
+
+              <div class="ai-bubble">
+                <span>云端已解析“${esc(task.prompt)}”，确认以下 4 项现场要求后将后台自动训练（约 3 小时）并自动刷入 <strong>${esc(robot.boxId)}</strong>。</span>
+              </div>
+
+              <div class="task-strip">
+                <span style="display:inline-flex;align-items:center;gap:10px;">${ICONS.calendar}<strong>${esc(winText)} · ${esc(sc.title)}</strong></span>
+                <span style="font-family:var(--font-mono);font-size:12px;color:var(--muted);">${esc(robot.code)} ← ${esc(robot.boxId)}</span>
+              </div>
+
+              ${feas.adjusted ? `<div class="gate-banner"><span>当前距原窗口不足 3 小时准备期，已自动顺延至可执行时段：${esc(winText)}</span></div>` : ''}
+              ${task.gate ? `<div class="gate-banner"><span>${esc(task.gate)}</span></div>` : ''}
+
+              <div class="option-rows">
+                ${sc.questions.map((q) => `
+                  <div class="opt-row">
+                    <div class="opt-label">${ICONS[q.icon] || ICONS.cup}<span>${esc(q.label)}</span></div>
+                    <div class="opt-group">
+                      ${q.opts.map((opt) => `
+                        <button type="button" class="opt-btn ${task.params[q.key] === opt ? 'is-active' : ''}" data-p-robot="${robot.id}" data-p-key="${q.key}" data-p-val="${esc(opt)}" ${editable ? '' : 'disabled'}>${esc(opt)}</button>
+                      `).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            ${task.status === 'clarifying'
+              ? `<button type="button" class="primary-cta primary-cta--rect" data-confirm="${robot.id}">${ICONS.upload}<span>确认并自动刷入 ${esc(robot.boxId)}</span></button>`
+              : `<div style="display:flex;gap:10px;flex-wrap:wrap;">
+                   <button type="button" class="primary-cta primary-cta--rect" style="flex:1;" data-tab="sync">查看 ${esc(robot.boxId)} 刷入进度</button>
+                   ${task.status === 'ready' ? `<button type="button" class="secondary-btn" data-reedit="${robot.id}">修改并重新准备</button>` : ''}
+                 </div>`}
+          </section>
+        `;
+      }
+
+      function renderSync() {
+        const el = document.getElementById('screen-sync');
+        const robot = getRobot(state.selectedRobotId);
+        const task = getTask(robot.id);
+        const sc = getSc(robot.scenarioId);
+
+        const s1 = !task || task.status === 'clarifying' ? 'is-now' : 'is-done';
+        const s2 = !task || task.status === 'clarifying' ? '' : task.status === 'preparing' ? 'is-now' : 'is-done';
+        const s3 = !task || task.status === 'clarifying' || task.status === 'preparing' ? '' : task.status === 'flashing' ? 'is-now' : 'is-done';
+        const s4 = !task ? '' : task.status === 'executing' ? 'is-now' : task.status === 'completed' ? 'is-done' : '';
+
+        const pct = task ? (task.status === 'preparing' ? 0 : task.flashProgress) : 0;
+        const isPulsing = Boolean(task && (task.status === 'preparing' || task.status === 'flashing'));
+        const startLabel = task ? fmtClock(task.serviceStartMs) : '12.05 09:00';
+        const archStage = !task || task.status === 'clarifying' ? 1 : task.status === 'preparing' ? 2 : (task.status === 'flashing' || task.status === 'ready') ? 3 : 4;
+
+        let ctaHtml = `<button type="button" class="primary-cta" data-tab="config">前往确认 4 项细节</button>`;
+        if (task) {
+          if (task.status === 'preparing' && !task.missedWindow) {
+            ctaHtml = `<button type="button" class="primary-cta" id="btnSync3h">快进 3 小时 · 自动刷入 ${esc(robot.boxId)}</button>`;
+          } else if (task.status === 'preparing' && task.missedWindow) {
+            ctaHtml = `<button type="button" class="primary-cta" data-reedit="${robot.id}">重新排期并准备</button>`;
+          } else if (task.status === 'flashing') {
+            ctaHtml = `<button type="button" class="primary-cta" disabled>正在无线刷入 ${esc(robot.boxId)}（${pct}%）…</button>`;
+          } else if (task.status === 'ready' && !task.missedWindow) {
+            ctaHtml = `<button type="button" class="primary-cta" id="btnSyncJump">跳至 ${esc(startLabel)} · 观看实时执行</button>`;
+          } else if (task.status === 'ready' && task.missedWindow) {
+            ctaHtml = `<button type="button" class="primary-cta" data-reedit="${robot.id}">修改并重新排期</button>`;
+          } else if (task.status === 'executing' || task.status === 'completed') {
+            ctaHtml = `<button type="button" class="primary-cta" data-tab="live">进入实时执行画面</button>`;
+          }
+        }
+
+        const otherUnit = state.robots.find((r) => r.id !== robot.id) || state.robots[0];
+
+        el.innerHTML = `
+          <div class="sync-visual">
+            <img src="assets/robot-back-box.jpg" alt="${esc(robot.code)} 背部外挂小盒子 ${esc(robot.boxId)}" />
+            <div class="pod-pulse ${isPulsing ? 'is-animating' : ''}"></div>
+          </div>
+
+          <div class="sync-arch-dock">
+            <span class="arch-node ${archStage >= 1 ? 'is-on' : ''}"><i></i>01 APP</span>
+            <span class="arch-arrow">→</span>
+            <span class="arch-node ${archStage >= 2 ? 'is-on' : ''}"><i></i>02 云端技能</span>
+            <span class="arch-arrow">→</span>
+            <span class="arch-node ${archStage >= 3 ? 'is-on' : ''}"><i></i>03 ${esc(robot.boxId)}</span>
+            <span class="arch-arrow">→</span>
+            <span class="arch-node ${archStage >= 4 ? 'is-on' : ''}"><i></i>04 ${esc(robot.code)}</span>
+          </div>
+
+          <section class="glass-card sync-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <span style="font-family:var(--font-mono);font-size:13px;color:var(--text-2);">${esc(robot.code)} · ${esc(robot.boxId)}</span>
+              <span class="status-pill ${statusInfo(task).cls}"><i></i>${esc(statusInfo(task).text)}</span>
+            </div>
+
+            ${task && task.gate ? `<div class="gate-banner"><span>${esc(task.gate)}</span></div>` : ''}
+
+            <div class="tl-stack">
+              <div class="tl-item ${s1}">
+                <span class="tl-node">${s1 === 'is-done' ? '✓' : ''}</span>
+                <div class="tl-label"><span class="tl-num">01</span><span>指令与 4 项细节确认</span></div>
+                <span class="tl-right">${s1 === 'is-done' ? '✓' : '待确认'}</span>
+              </div>
+
+              <div class="tl-item ${s2}">
+                <span class="tl-node">${s2 === 'is-done' ? '✓' : ''}</span>
+                <div class="tl-label"><span class="tl-num">02</span><span>云端自动训练 03H</span></div>
+                <span class="tl-right">${s2 === 'is-done' ? '✓' : (s2 === 'is-now' ? '后台训练' : '')}</span>
+              </div>
+
+              <div class="tl-item ${s3}">
+                <span class="tl-node">${s3 === 'is-done' ? '✓' : ''}</span>
+                <div class="tl-label"><span class="tl-num">03</span><span>自动刷入 ${esc(robot.boxId)}</span></div>
+                <span class="tl-right">${pct > 0 ? `${pct}%` : ''}</span>
+                <div class="tl-progress-wrap">
+                  <div class="tl-progress-track"><div class="tl-progress-fill" style="width:${pct}%;"></div></div>
+                </div>
+              </div>
+
+              <div class="tl-item ${s4}">
+                <span class="tl-node">${s4 === 'is-done' ? '✓' : ''}</span>
+                <div class="tl-label"><span class="tl-num">04</span><span>${esc(startLabel)} 执行</span></div>
+                <span class="tl-right">${s4 === 'is-now' ? 'LIVE' : (s4 === 'is-done' ? '✓' : '')}</span>
+              </div>
+            </div>
+
+            <div class="skill-chips">
+              ${sc.skills.map((sk) => `<span class="skill-chip ${pct === 100 ? 'is-ready' : ''}">${pct === 100 ? '✓ ' : ''}${esc(sk)}</span>`).join('')}
+            </div>
+
+            ${task && (task.status === 'preparing' || task.status === 'flashing' || task.status === 'ready') ? `
+              <div class="live-log" id="syncLiveLog">
+                <span>${task.status === 'preparing' ? esc(TRAIN_LOGS[state.trainTick % TRAIN_LOGS.length]) : task.status === 'flashing' ? `正在无线写入技能包 → ${esc(robot.boxId)}（${pct}%）` : `校验通过 · 技能包已离线存入 ${esc(robot.boxId)}`}</span>
+                <span style="opacity:0.7;">${task.status === 'preparing' ? '预计 03H' : task.status === 'flashing' ? '14.2 MB' : 'READY'}</span>
+              </div>
+            ` : ''}
+
+            <div class="sync-actions">
+              ${ctaHtml}
+              <div class="sync-sub-row">
+                <span>${task ? sc.questions.map((q) => esc(task.params[q.key])).join(' · ') : '尚未建立任务'}</span>
+                <button type="button" class="preset-tag" data-unit="${otherUnit.id}" data-tab="home">切去看 ${esc(otherUnit.num)} 号</button>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      function renderLive() {
+        const el = document.getElementById('screen-live');
+        const robot = getRobot(state.selectedRobotId);
+        const sc = getSc(robot.scenarioId);
+        const task = getTask(robot.id);
+        const media = state.uploadedMedia[robot.id] || null;
+        const chapter = CHAPTERS.find((c) => c.id === state.activeChapterId) || CHAPTERS[2];
+
+        const isExec = Boolean(task && task.status === 'executing');
+        const isDone = Boolean(task && task.status === 'completed');
+        const badgeCls = isDone ? 'is-done' : isExec ? '' : 'is-preview';
+        const badgeText = isDone
+          ? `已完成 · ${fmtClock(task.completedAtMs || state.simNowMs)}`
+          : isExec
+            ? `LIVE · ${fmtClock(state.simNowMs)} · ${robot.code} ← ${robot.boxId}`
+            : `动作预览 · ${chapter.short}（尚未到执行窗口）`;
+
+        const specText = task
+          ? `${fmtWindow(task.serviceStartMs, task.serviceEndMs, state.simNowMs)} · ${sc.questions.map((q) => task.params[q.key]).join(' · ')}`
+          : sc.questions.map((q) => q.opts[0]).join(' · ');
+
+        const pct = Math.min(100, (state.playerSec / state.playerDur) * 100);
+        const secStr = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / 01:36`;
+
+        const posterSrc = media && media.type === 'image' ? media.url : chapter.poster;
+        const videoSrc = media && media.type === 'video' ? media.url : chapter.mp4;
+
+        el.innerHTML = `
+          <div class="cinema-box">
+            <img class="cinema-media cinema-media--still ${state.playerPlaying ? '' : 'is-paused'}" src="${posterSrc}" alt="${esc(chapter.short)}" />
+            <video id="liveVideo" class="cinema-video" src="${videoSrc}" autoplay muted loop playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>
+            <div class="cinema-scrim"></div>
+
+            <div class="live-badge ${badgeCls}">
+              <i></i>
+              <span>${esc(badgeText)}</span>
+            </div>
+
+            <div class="chapter-tabs">
+              ${CHAPTERS.map((c) => `
+                <button type="button" class="chapter-btn ${c.id === chapter.id ? 'is-active' : ''}" data-chapter="${c.id}">${esc(c.short)}</button>
+              `).join('')}
+            </div>
+
+            <div class="live-telemetry">
+              ${CHAPTERS.map((c, idx) => {
+                const curIdx = CHAPTERS.findIndex((x) => x.id === chapter.id);
+                const cls = isDone || idx < curIdx ? 'is-done' : (idx === curIdx ? 'is-now' : '');
+                const customDesc = idx === 1 && task ? `接取${task.params.q1} · ${task.params.q4}` : idx === 2 && task ? `${task.params.q3}穿过走廊` : c.short;
+                return `<div class="lt-step ${cls}">${idx < curIdx || isDone ? '✓ ' : ''}${esc(customDesc)}</div>`;
+              }).join('')}
+            </div>
+
+            <div class="player-controls">
+              <button type="button" class="icon-ctl" id="btnTogglePlay" aria-label="播放或暂停">
+                ${state.playerPlaying ? ICONS.pause : ICONS.play}
+              </button>
+              <span class="time-code" id="timeCode">${secStr}</span>
+              <div class="scrub-track" id="scrubTrack"><div class="scrub-fill" style="width:${pct}%"></div></div>
+              <span class="time-code">${esc(chapter.desc)}</span>
+            </div>
+          </div>
+
+          <div class="glass-card spec-dock">
+            <div class="spec-dock__text">
+              <span style="width:20px;height:20px;display:inline-flex;color:var(--accent);">${ICONS.cup}</span>
+              <span>${esc(specText)}</span>
+            </div>
+            <div class="spec-dock__actions">
+              <button type="button" class="secondary-btn" id="btnReplaceVideo">替换实拍素材</button>
+              ${isExec
+                ? `<button type="button" class="purple-btn" data-mark-done="${robot.id}">✓ 标记完成</button>`
+                : isDone
+                  ? `<button type="button" class="secondary-btn" id="btnNewTaskAfterDone">✓ 本时段已完成 · 派发新任务</button>`
+                  : `<button type="button" class="purple-btn" id="btnLiveJump">跳至执行窗口</button>`}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDevices() {
+        const el = document.getElementById('screen-devices');
+        el.innerHTML = `
+          <div class="devices-head">
+            <div>
+              <h2 style="margin:0;font-size:20px;font-weight:500;">设备与外挂小盒子管理（${state.robots.length} 台在线）</h2>
+              <div style="font-size:13px;color:var(--muted);margin-top:4px;">所有机器人均通过背部后装小盒子接入云端技能平台，无需改造机器人本体。</div>
+            </div>
+            <button type="button" class="purple-btn" id="btnOpenAddBox">+ 贴附新小盒子</button>
+          </div>
+
+          <div class="devices-grid">
+            ${state.robots.map((r) => {
+              const t = getTask(r.id);
+              const ti = statusInfo(t);
+              const sc = getSc(r.scenarioId);
+              return `
+                <article class="glass-card dev-card ${r.id === state.selectedRobotId ? 'is-selected' : ''}">
+                  <div class="dev-card__top">
+                    <img src="assets/robot-bust.jpg" alt="${esc(r.code)}" />
+                    <div style="flex:1;min-width:0;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <strong style="font-size:16px;">${esc(r.num)} 号 · ${esc(r.place)}</strong>
+                        <span class="status-pill ${ti.cls}"><i></i>${esc(ti.short)}</span>
+                      </div>
+                      <div style="font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:4px;">${esc(r.code)} · ${esc(r.boxId)} · ${esc(r.firmware)}</div>
+                    </div>
+                  </div>
+
+                  <div class="dev-specs">
+                    <div class="dev-spec-row"><span>小盒子电量</span><strong>${r.bat}%</strong></div>
+                    <div class="dev-spec-row"><span>当前绑定任务</span><strong>${t ? esc(sc.title) : '空闲待命'}</strong></div>
+                    <div class="dev-spec-row"><span>约定服务窗口</span><strong>${t ? esc(fmtWindow(t.serviceStartMs, t.serviceEndMs, state.simNowMs)) : '—'}</strong></div>
+                    <div class="dev-spec-row"><span>盒子刷入状态</span><strong>${t && t.flashProgress === 100 ? '已写入就绪' : (t ? '准备中' : '待下发')}</strong></div>
+                  </div>
+
+                  <div style="display:flex;gap:8px;">
+                    <button type="button" class="secondary-btn" style="flex:1;" data-unit="${r.id}" data-tab="home">交代任务</button>
+                    <button type="button" class="purple-btn" style="flex:1;" data-unit="${r.id}" data-tab="${t ? (t.status === 'executing' || t.status === 'completed' ? 'live' : 'sync') : 'config'}">${t ? '查看进度' : '配置技能'}</button>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function renderFlowBar() {
+        const bar = document.getElementById('flowBar');
+        const robot = getRobot(state.selectedRobotId);
+        const t = getTask(robot.id);
+        let curStep = 1;
+        if (t) {
+          if (t.status === 'clarifying') curStep = 2;
+          else if (t.status === 'preparing') curStep = 3;
+          else if (t.status === 'flashing' || t.status === 'ready') curStep = 4;
+          else curStep = 5;
+        }
+        const steps = [
+          { n: 1, label: '01 选机下令', tab: 'home' },
+          { n: 2, label: '02 细节确认', tab: 'config' },
+          { n: 3, label: '03 云端训练 3H', tab: 'sync' },
+          { n: 4, label: '04 刷入小盒子', tab: 'sync' },
+          { n: 5, label: '05 到点执行', tab: 'live' }
+        ];
+        bar.innerHTML = `
+          <div class="flow-steps">
+            ${steps.map((s, idx) => `
+              <button type="button" class="flow-step ${curStep > s.n ? 'is-done' : (curStep === s.n ? 'is-now' : '')}" data-tab="${s.tab}">
+                ${curStep > s.n ? '✓ ' : ''}${s.label}
+              </button>
+              ${idx < steps.length - 1 ? '<span class="flow-sep">→</span>' : ''}
+            `).join('')}
+          </div>
+          <span style="font-family:var(--font-mono);color:var(--muted);white-space:nowrap;">当前：${esc(robot.code)} · ${esc(robot.boxId)}</span>
+        `;
+      }
+
+      function updateVisualFX() {
+        const t = getTask(state.selectedRobotId);
+        if (!t) { visualFX.curlSpeed = 0.85; visualFX.accentBoost = 0.12; visualFX.gatherPull = 0.5; }
+        else if (t.status === 'clarifying') { visualFX.curlSpeed = 1.25; visualFX.accentBoost = 0.28; visualFX.gatherPull = 0.52; }
+        else if (t.status === 'preparing') { visualFX.curlSpeed = 2.1; visualFX.accentBoost = 0.42; visualFX.gatherPull = 0.45; }
+        else if (t.status === 'flashing') { visualFX.curlSpeed = 3.2; visualFX.accentBoost = 0.72; visualFX.gatherPull = 0.7; }
+        else { visualFX.curlSpeed = 1.0; visualFX.accentBoost = 0.22; visualFX.gatherPull = 0.54; }
+      }
+
+      function render() {
+        if (typeof document === 'undefined' || !document.getElementById('topClock')) return;
+        const isTypingHome = document.activeElement && document.activeElement.id === 'homePrompt';
+        updateVisualFX();
+        renderTopbar();
+        if (!isTypingHome) renderHome();
+        renderConfig();
+        renderSync();
+        renderLive();
+        renderDevices();
+        renderFlowBar();
+      }
+
+      // ================= Events =================
+      if (typeof document !== 'undefined') {
+        document.addEventListener('click', (e) => {
+          const fillBtn = e.target.closest('button[data-fill-prompt]');
+          if (fillBtn) {
+            const p = fillBtn.dataset.fillPrompt;
+            state.drafts[state.selectedRobotId] = p;
+            const el = document.getElementById('homePrompt');
+            if (el) { el.value = p; el.focus(); }
+            showToast('已填入快捷任务指令');
+            return;
+          }
+
+          const jumpTask = e.target.closest('button[data-jump-task]');
+          if (jumpTask) {
+            const rid = jumpTask.dataset.jumpTask;
+            const t = getTask(rid);
+            selectRobot(rid, t ? (t.status === 'clarifying' ? 'config' : (t.status === 'executing' || t.status === 'completed' ? 'live' : 'sync')) : 'home');
+            return;
+          }
+
+          const openCh = e.target.closest('button[data-open-chapter]');
+          if (openCh) {
+            state.activeChapterId = openCh.dataset.openChapter;
+            state.activeTab = 'live';
+            render();
+            return;
+          }
+
+          const chBtn = e.target.closest('button[data-chapter]');
+          if (chBtn) {
+            state.activeChapterId = chBtn.dataset.chapter;
+            renderLive();
+            return;
+          }
+
+          const optBtn = e.target.closest('button[data-p-key]');
+          if (optBtn) { setParam(optBtn.dataset.pRobot, optBtn.dataset.pKey, optBtn.dataset.pVal); return; }
+
+          const confirmBtn = e.target.closest('button[data-confirm]');
+          if (confirmBtn) { confirmAndTrain(confirmBtn.dataset.confirm); return; }
+
+          const reeditBtn = e.target.closest('button[data-reedit]');
+          if (reeditBtn) { reopenForReedit(reeditBtn.dataset.reedit); return; }
+
+          const doneBtn = e.target.closest('button[data-mark-done]');
+          if (doneBtn) { markDone(doneBtn.dataset.markDone); return; }
+
+          const unitBtn = e.target.closest('button[data-unit]');
+          const tabBtn = e.target.closest('button[data-tab]');
+          if (unitBtn && tabBtn) {
+            selectRobot(unitBtn.dataset.unit, tabBtn.dataset.tab);
+            return;
+          }
+          if (unitBtn) { selectRobot(unitBtn.dataset.unit); return; }
+          if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
+
+          const id = e.target.closest('button')?.id;
+          if (!id) return;
+          if (id === 'btnHomeSend') submitCommand();
+          else if (id === 'btnSim3h' || id === 'btnSync3h') advance3Hours(false);
+          else if (id === 'btnSimJump' || id === 'btnSyncJump' || id === 'btnLiveJump') jumpToWindow();
+          else if (id === 'btnSimReset') resetAll();
+          else if (id === 'btnReplaceVideo') document.getElementById('videoFileInput').click();
+          else if (id === 'btnTogglePlay') {
+            state.playerPlaying = !state.playerPlaying;
+            const v = document.getElementById('liveVideo');
+            if (v && v.classList.contains('is-ready')) {
+              if (state.playerPlaying) v.play(); else v.pause();
+            }
+            renderLive();
+          } else if (id === 'btnOpenAddBox') {
+            state.addModalOpen = true;
+            const nextNum = pad2(state.robots.length + 1);
+            const boxInput = document.getElementById('newRobotBox');
+            if (boxInput) boxInput.value = `BOX-A${nextNum}`;
+            renderTopbar();
+          } else if (id === 'btnCloseModal') {
+            state.addModalOpen = false;
+            renderTopbar();
+          } else if (id === 'btnConfirmAddBox') {
+            attachNewBox(document.getElementById('newRobotPlace')?.value, document.getElementById('newRobotBox')?.value);
+          } else if (id === 'btnNewTaskAfterDone') {
+            delete state.tasks[state.selectedRobotId];
+            state.activeTab = 'home';
+            render();
+          }
+        });
+
+        document.addEventListener('input', (e) => {
+          if (e.target && e.target.id === 'homePrompt') {
+            const rid = state.selectedRobotId;
+            state.drafts[rid] = e.target.value;
+            const t = getTask(rid);
+            if (t && t.status === 'clarifying') t.prompt = e.target.value;
+          }
+        });
+
+        const fileIn = document.getElementById('videoFileInput');
+        if (fileIn) {
+          fileIn.addEventListener('change', (e) => {
+            const f = e.target.files && e.target.files[0];
+            if (!f) return;
+            const rid = state.selectedRobotId;
+            if (state.uploadedMedia[rid] && state.uploadedMedia[rid].url) {
+              URL.revokeObjectURL(state.uploadedMedia[rid].url);
+            }
+            state.uploadedMedia[rid] = {
+              url: URL.createObjectURL(f),
+              type: f.type.startsWith('video/') ? 'video' : 'image',
+              name: f.name
+            };
+            e.target.value = '';
+            renderLive();
+          });
+        }
+
+        setInterval(() => {
+          state.trainTick += 1;
+          const curT = getTask(state.selectedRobotId);
+          if (state.activeTab === 'sync' && curT && curT.status === 'preparing') {
+            const logEl = document.querySelector('#syncLiveLog span:first-child');
+            if (logEl) logEl.textContent = TRAIN_LOGS[state.trainTick % TRAIN_LOGS.length];
+          }
+          if (state.activeTab === 'live' && state.playerPlaying) {
+            state.playerSec = (state.playerSec + 1) % state.playerDur;
+            const tc = document.getElementById('timeCode');
+            const fill = document.querySelector('#scrubTrack .scrub-fill');
+            if (tc) tc.textContent = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / 01:36`;
+            if (fill) fill.style.width = `${(state.playerSec / state.playerDur) * 100}%`;
+          }
+        }, 1400);
+
+        if (typeof window !== 'undefined') {
+          window.__SKILLBOX_AXON__ = {
+            state, SCENARIOS, CHAPTERS,
+            selectRobot, setTab, submitCommand, setParam, confirmAndTrain,
+            reopenForReedit, advance3Hours, jumpToWindow, markDone,
+            attachNewBox, resetAll, getTask, getRobot, fmtClock, fmtWindow
+          };
+        }
+
+        render();
+      }
+
+      // ================= Zero-CDN Silky Lavender Ribbon + Interactive Stardust Aura =================
+      function initParticleHero() {
+        const canvas = document.getElementById('bg');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        let w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const mouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 };
+        const particles = Array.from({ length: 420 }, (_, i) => ({
+          angle: (i / 420) * Math.PI * 2 + Math.random() * 0.4,
+          ring: i % 3,
+          spread: (Math.random() - 0.5) * 42,
+          size: 0.7 + Math.random() * 1.4,
+          speed: 0.14 + Math.random() * 0.18,
+          alpha: 0.16 + Math.random() * 0.52,
+          lavender: Math.random() > 0.35
+        }));
+
+        function fit() {
+          w = window.innerWidth;
+          h = window.innerHeight;
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', fit);
+        window.addEventListener('mousemove', (e) => {
+          mouse.tx = e.clientX / Math.max(w, 1);
+          mouse.ty = e.clientY / Math.max(h, 1);
+        }, { passive: true });
+        fit();
+
+        const t0 = performance.now();
+        let sCurl = 0.9, sAcc = 0.15;
+
+        (function draw(now) {
+          requestAnimationFrame(draw);
+          const t = (now - t0) / 1000;
+          sCurl += (visualFX.curlSpeed - sCurl) * 0.04;
+          sAcc += (visualFX.accentBoost - sAcc) * 0.04;
+          mouse.x += (mouse.tx - mouse.x) * 0.05;
+          mouse.y += (mouse.ty - mouse.y) * 0.05;
+
+          ctx.fillStyle = '#07070c';
+          ctx.fillRect(0, 0, w, h);
+
+          const cx = w * 0.46 + (mouse.x - 0.5) * -28;
+          const cy = h * 0.50 + (mouse.y - 0.5) * -20;
+          const baseR = Math.min(w, h) * 0.25;
+
+          // 3 translucent silk lavender orbital ribbons (matching Screen 01 mockup)
+          for (let r = 0; r < 3; r++) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            const rot = t * 0.07 * sCurl * (r % 2 === 0 ? 1 : -1) + r * 1.05 + (mouse.x - 0.5) * 0.25;
+            ctx.rotate(rot);
+            const rx = baseR * (0.94 + r * 0.09);
+            const ry = baseR * (0.64 + r * 0.06);
+
+            for (let layer = 0; layer < 5; layer++) {
+              ctx.beginPath();
+              ctx.ellipse(
+                Math.sin(t * 0.5 + r + layer) * 3,
+                Math.cos(t * 0.4 + r + layer) * 3,
+                rx + layer * 4.5,
+                ry + layer * 2.5,
+                layer * 0.04,
+                0,
+                Math.PI * 2
+              );
+              const a = (0.045 + sAcc * 0.045) * (1 - layer * 0.15);
+              ctx.strokeStyle = layer === 0
+                ? `rgba(196, 174, 255, ${a * 2.4})`
+                : `rgba(165, 140, 238, ${a})`;
+              ctx.lineWidth = layer === 0 ? 1.4 : 3.2;
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // Fine interactive lavender-silver stardust particles orbiting the ribbons
+          particles.forEach((p) => {
+            const ang = p.angle + t * p.speed * sCurl * (p.ring % 2 === 0 ? 1 : -0.8);
+            const rx = baseR * (0.95 + p.ring * 0.09) + p.spread;
+            const ry = baseR * (0.66 + p.ring * 0.06) + p.spread * 0.7;
+            const rot = p.ring * 1.05 + (mouse.x - 0.5) * 0.25;
+            const lx = Math.cos(ang) * rx;
+            const ly = Math.sin(ang) * ry;
+            const px = cx + lx * Math.cos(rot) - ly * Math.sin(rot);
+            const py = cy + lx * Math.sin(rot) + ly * Math.cos(rot);
+            const twinkle = 0.55 + 0.45 * Math.sin(t * 2.4 + p.angle * 5);
+            const alpha = p.alpha * twinkle * (0.72 + sAcc * 0.55);
+            ctx.fillStyle = p.lavender
+              ? `rgba(190, 168, 255, ${alpha})`
+              : `rgba(225, 224, 238, ${alpha * 0.75})`;
+            ctx.beginPath();
+            ctx.arc(px, py, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        })(t0);
+      }
+
+      if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        initParticleHero();
+      }
+    })();
+  </script>
+</body>
+</html>

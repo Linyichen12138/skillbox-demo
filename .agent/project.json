@@ -1,0 +1,28 @@
+{
+  "name": "skillbox-axon-app",
+  "base": "main",
+  "test": "node tests/app-guard.test.mjs",
+  "lint": null,
+  "e2e": null,
+  "dev": "python3 -m http.server 8771",
+  "url": "http://localhost:8771",
+  "browser": {
+    "rules": [
+      "任何情况下都不点：付款、删除、对外发送消息这类不能撤回的按钮。",
+      "修改前端交互或状态机后，必须按 01任务台 -> 02执行配置 -> 03刷入小盒子 -> 04实时执行 -> 05设备与盒子 的真实点击顺序复验一遍。"
+    ]
+  },
+  "review": {
+    "deep_paths": [
+      "index.html",
+      "tests/",
+      ".githooks/"
+    ],
+    "deep_words": [
+      "password",
+      "apiKey",
+      "secret",
+      "token"
+    ]
+  }
+}
