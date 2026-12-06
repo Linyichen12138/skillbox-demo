@@ -331,6 +331,11 @@ function loadApp(extraDoc) {
   assert.equal(pNegSwap.matchedParams.q1, '陶瓷杯');
   const pNegOnly = api.parseDraftParams('明天 09:00-10:00 不要纸杯', 'coffee');
   assert.equal(pNegOnly.matchedParams.q1, undefined);
+
+  // Full numeric token boundary: "120 分钟" must NOT match "20 分钟"; "16 份" must NOT match "6 份"
+  assert.equal(api.parseDraftParams('明天 09:30-11:30 展厅导览 120 分钟', 'showroom').matchedParams.q3, undefined);
+  assert.equal(api.parseDraftParams('明天 09:30-11:30 展厅导览 20 分钟', 'showroom').matchedParams.q3, '20 分钟');
+  assert.equal(api.parseDraftParams('明天 14:00-15:00 送 16 份资料', 'meeting').matchedParams.q2, undefined);
 }
 
 // 11. Invalid ID/option rejection & preparing param edit preserves readyAtMs
@@ -430,6 +435,15 @@ function loadApp(extraDoc) {
   staleReturnOnload();
   assert.equal(nodes.stageImgB.classList.contains('is-visible'), false, 'pending load must be invalidated when switching back to already-shown image');
   assert.equal(nodes.stageImgA.classList.contains('is-visible'), true);
+
+  // Fast cross-robot switch (unit-01 -> unit-02 pending -> back to unit-01) MUST restore unit-01 visibility (never stay blank!)
+  api.selectRobot('unit-02');
+  assert.equal(nodes.stageImgA.classList.contains('is-visible'), false, 'old robot hides immediately when switching to another robot');
+  const staleUnit02Onload = nodes.stageImgB.onload;
+  api.selectRobot('unit-01');
+  assert.equal(nodes.stageImgA.classList.contains('is-visible'), true, 'returning to unit-01 before unit-02 finishes must restore unit-01 visibility');
+  staleUnit02Onload();
+  assert.equal(nodes.stageImgB.classList.contains('is-visible'), false, 'stale unit-02 load must be dropped after returning to unit-01');
 }
 
 console.log('ALL 12 V2 END-TO-END & DYNAMIC STAGE GUARD TESTS PASSED');
