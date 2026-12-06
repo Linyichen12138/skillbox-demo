@@ -482,11 +482,10 @@
       position: relative;
       width: 100%;
       height: 100%;
-      border-radius: 50%;
-      overflow: hidden;
+      mix-blend-mode: lighten;
       animation: robotBreath 5.6s ease-in-out infinite;
-      -webkit-mask-image: radial-gradient(ellipse 76% 80% at 50% 46%, #000 56%, rgba(0, 0, 0, 0.86) 72%, rgba(0, 0, 0, 0.25) 88%, transparent 99%);
-      mask-image: radial-gradient(ellipse 76% 80% at 50% 46%, #000 56%, rgba(0, 0, 0, 0.86) 72%, rgba(0, 0, 0, 0.25) 88%, transparent 99%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, rgba(0, 0, 0, 0.5) 90%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 78%, rgba(0, 0, 0, 0.5) 90%, transparent 100%);
     }
 
     .robot-breath.is-pulsing {
@@ -1030,9 +1029,9 @@
     }
 
     .config-left {
-      width: 304px;
+      width: 316px;
       flex-shrink: 0;
-      padding: 18px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -1048,26 +1047,29 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 500;
       margin-bottom: 10px;
     }
 
+    .card-sec-title .preset-tag { white-space: nowrap; flex-shrink: 0; }
+
     .avatar-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
     }
 
     .avatar-card {
       position: relative;
-      border-radius: 14px;
-      padding: 8px;
+      min-width: 0;
+      border-radius: 13px;
+      padding: 7px 6px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border);
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 7px;
       text-align: left;
       transition: all var(--ease);
     }
@@ -1080,10 +1082,10 @@
     }
 
     .avatar-card img {
-      width: 44px;
-      height: 44px;
+      width: 38px;
+      height: 38px;
       object-fit: cover;
-      border-radius: 10px;
+      border-radius: 9px;
       flex-shrink: 0;
       background: #0d0d14;
     }
@@ -1093,9 +1095,10 @@
       flex-direction: column;
       gap: 2px;
       min-width: 0;
+      overflow: hidden;
     }
 
-    .avatar-card__code { font-family: var(--font-mono); font-size: 12px; color: #fff; font-weight: 500; }
+    .avatar-card__code { font-family: var(--font-mono); font-size: 11px; color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .avatar-card__sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .avatar-check {
@@ -1784,6 +1787,9 @@
     }
 
     @media (max-width: 780px) {
+      .app { overflow-x: hidden; }
+      .topbar { grid-template-columns: 1fr; gap: 8px; }
+      .seg-nav { width: 100%; }
       .screen-home.is-active, .screen-config.is-active {
         display: flex;
         flex-direction: column;
