@@ -1,6 +1,6 @@
 {
   "name": "skillbox-demo",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "SkillBox 机器人外挂技能管家 — 端到端交互原型",
   "scripts": {

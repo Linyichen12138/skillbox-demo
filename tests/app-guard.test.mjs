@@ -75,7 +75,7 @@ function loadApp(extraDoc) {
   api.jumpToWindow();
   assert.equal(api.getTask('unit-01').status, 'executing');
   assert.equal(api.state.activeTab, 'live');
-  assert.equal(api.state.activeChapterId, 'ch-03');
+  assert.equal(api.state.activeChapterId, 'ch-02');
 
   api.markDone('unit-01');
   assert.equal(api.getTask('unit-01').status, 'completed');
@@ -446,4 +446,104 @@ function loadApp(extraDoc) {
   assert.equal(nodes.stageImgB.classList.contains('is-visible'), false, 'stale unit-02 load must be dropped after returning to unit-01');
 }
 
-console.log('ALL 12 V2 END-TO-END & DYNAMIC STAGE GUARD TESTS PASSED');
+// 13. v3.0.0 showcase video manifest, size budget (<= 4 MiB total) & 5-act split-screen mapping
+{
+  const { api } = loadApp();
+  let mp4Bytes = 0;
+  let posterBytes = 0;
+  assert.equal(api.SHOWCASE_SHOTS.length, 6, 'must define all 6 showcase shots');
+  for (const s of api.SHOWCASE_SHOTS) {
+    const mp4Path = path.join(rootDir, s.mp4);
+    const posterPath = path.join(rootDir, s.poster);
+    assert.ok(fs.existsSync(mp4Path), `missing showcase mp4: ${s.mp4}`);
+    assert.ok(fs.existsSync(posterPath), `missing showcase poster: ${s.poster}`);
+    mp4Bytes += fs.statSync(mp4Path).size;
+    posterBytes += fs.statSync(posterPath).size;
+  }
+  assert.ok(mp4Bytes <= 4 * 1024 * 1024, `total showcase MP4s ${mp4Bytes} exceed 4 MiB web budget`);
+  assert.ok(posterBytes <= 300 * 1024, `total showcase posters ${posterBytes} exceed 300 KiB budget`);
+
+  for (const ch of api.CHAPTERS) {
+    assert.ok(fs.existsSync(path.join(rootDir, ch.mp4)), `chapter mp4 must exist: ${ch.mp4}`);
+    assert.ok(fs.existsSync(path.join(rootDir, ch.poster)), `chapter poster must exist: ${ch.poster}`);
+  }
+
+  // Verify 5-act automatic mapping across real software transitions
+  api.setShowcaseMode(true);
+  assert.equal(api.state.showcaseMode, true);
+  assert.equal(api.resolveShowcaseShot().id, 'shot-01', 'Act 1 home idle -> shot-01');
+
+  api.submitCommand();
+  assert.equal(api.resolveShowcaseShot().id, 'shot-02', 'Act 2 config clarifying -> shot-02');
+
+  api.confirmAndTrain('unit-01');
+  assert.equal(api.resolveShowcaseShot().id, 'shot-03', 'Act 3 sync training/flashing -> shot-03');
+
+  api.advance3Hours(true);
+  assert.equal(api.resolveShowcaseShot().id, 'shot-03', 'Act 3 ready -> shot-03');
+
+  api.jumpToWindow();
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04a', 'Act 4A executing starts at bar pickup');
+  assert.equal(api.resolveShowcaseShot().autoChain, true);
+
+  api.state.activeChapterId = 'ch-03';
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04b', 'Act 4B corridor walk');
+
+  api.state.activeChapterId = 'ch-04';
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04c', 'Act 4C guest serve');
+
+  api.markDone('unit-01');
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04c', 'Act 5 completed stays on serve conclusion');
+
+  // Pinning a shot manually overrides live shot WITHOUT mutating activeChapterId, and switching tab clears pin cleanly
+  api.state.activeChapterId = 'ch-02';
+  api.pinShowcaseShot('shot-04b');
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04b');
+  assert.equal(api.resolveShowcaseShot().pinned, true);
+  assert.equal(api.state.activeChapterId, 'ch-02', 'pinning right showcase shot must NOT mutate left activeChapterId');
+  api.setTab('home');
+  assert.equal(api.resolveShowcaseShot().pinned, false);
+
+  // Non-UNIT-01 robots must NEVER label UNIT 01's footage as CAM-02 茶水间实景
+  api.selectRobot('unit-02');
+  api.pinShowcaseShot('shot-04c');
+  const u2Shot = api.resolveShowcaseShot();
+  assert.equal(u2Shot.cam.includes('CAM-02'), false, 'UNIT 01 footage must not be mislabeled as CAM-02');
+  assert.ok(u2Shot.cam.includes('参考画面：UNIT 01'), 'must explicitly label reference footage source');
+
+  // Auto-walkthrough MUST preserve & restore user session (custom BOX-A05, tasks, uploadedMedia) on stop!
+  api.resetAll();
+  api.attachNewBox('二楼洽谈室', 'BOX-A05');
+  api.submitCommand();
+  api.state.uploadedMedia['unit-05'] = { url: 'blob:user-photo', type: 'image', name: 'real.jpg' };
+  api.toggleAutoWalkthrough();
+  assert.equal(api.state.showcaseAutoRunning, true);
+  assert.equal(api.state.robots.length, 4, 'isolated walkthrough runs on standard 4 units');
+  api.toggleAutoWalkthrough(); // stop & restore
+  assert.equal(api.state.showcaseAutoRunning, false);
+  assert.equal(api.state.robots.length, 5, 'stopping walkthrough must restore custom unit-05');
+  assert.equal(api.state.uploadedMedia['unit-05']?.url, 'blob:user-photo', 'stopping walkthrough must preserve uploadedMedia');
+  assert.ok(api.getTask('unit-05'), 'stopping walkthrough must restore unit-05 task');
+
+  // Advancing into executing window via +3H (not only jumpToWindow) MUST initialize activeChapterId to ch-02!
+  api.resetAll();
+  api.updateDraft('unit-01', '明天下午 14:00-15:00 给门口 VIP 客人端玻璃杯冰饮', true, { forcePreset: true });
+  api.submitCommand();
+  api.confirmAndTrain('unit-01');
+  api.advance3Hours(true); // 17:00
+  api.state.activeChapterId = 'ch-03';
+  for (let i = 0; i < 7; i++) api.advance3Hours(true); // +21h -> next day 14:00
+  assert.equal(api.getTask('unit-01').status, 'executing');
+  assert.equal(api.state.activeChapterId, 'ch-02', 'entering executing via +3H must start at ch-02 bar pickup');
+
+  // Non-ceramic-hot-latte UNIT 01 tasks must explicitly mark fixed footage as ceramic hot latte sample
+  assert.ok(api.resolveShowcaseShot().cam.includes('陶瓷杯热拿铁示例'), 'glass iced coffee must mark fixed ceramic hot latte footage as sample');
+  assert.ok(api.resolveShowcaseShot().badge.includes('热拿铁示例'), 'glass iced badge must note sample footage');
+
+  // Guard against stale hardcoded durations in config thumbnails or live player, and image upload occlusion
+  assert.equal(html.includes('01:36'), false, 'live player must not hardcode stale 01:36 duration');
+  assert.equal(html.includes('<span class="dur-badge">00:12</span>'), false, 'config thumbnails must read dynamic CHAPTERS durations');
+  assert.ok(html.includes("${isImageUpload ? '' : `<video id=\"liveVideo\""), 'uploaded replacement image must not be occluded by a <video> element');
+}
+
+console.log('ALL 13 V3 END-TO-END, STAGE & SHOWCASE VIDEO GUARD TESTS PASSED');

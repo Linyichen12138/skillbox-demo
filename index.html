@@ -87,9 +87,9 @@
     /* ================= Top Navigation Bar ================= */
     .topbar {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       flex-shrink: 0;
       min-height: 44px;
     }
@@ -129,6 +129,7 @@
     }
 
     .seg-nav {
+      justify-self: center;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -186,13 +187,13 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
     }
 
     .sim-pill {
       min-height: 34px;
-      padding: 0 13px;
+      padding: 0 11px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.055);
       border: 1px solid var(--border);
@@ -222,6 +223,332 @@
       border-color: var(--accent);
       color: #100f18;
     }
+
+    .sim-pill--live {
+      background: rgba(60, 216, 138, 0.12);
+      border-color: rgba(60, 216, 138, 0.36);
+      color: #a9f5cd;
+      font-weight: 500;
+    }
+
+    .sim-pill--live:hover {
+      background: rgba(60, 216, 138, 0.22);
+      border-color: rgba(60, 216, 138, 0.6);
+      color: #fff;
+    }
+
+    .sim-pill--live.is-on {
+      background: linear-gradient(135deg, #c6afff 0%, #9b7cf5 100%);
+      border-color: #d6c4ff;
+      color: #100f18;
+      box-shadow: 0 0 18px rgba(169, 141, 247, 0.36);
+    }
+
+    /* ================= Workspace Split (Normal vs Live Split-Screen Showcase) ================= */
+    .workspace-split {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 16px;
+      position: relative;
+    }
+
+    .showcase-pane {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      padding: 18px;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .showcase-pane::-webkit-scrollbar { display: none; }
+
+    body[data-showcase="on"] .workspace-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.24fr) minmax(420px, 0.96fr);
+      align-items: stretch;
+    }
+
+    body[data-showcase="on"] .showcase-pane {
+      display: flex;
+    }
+
+    .showcase-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .showcase-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+    }
+
+    .showcase-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px rgba(60, 216, 138, 0.8);
+    }
+
+    .showcase-dot.is-accent {
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(182, 156, 255, 0.85);
+    }
+
+    .showcase-video-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      flex: 0 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #08080e;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+    }
+
+    .showcase-video-frame img,
+    .showcase-video-frame video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .showcase-video-frame video {
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+
+    .showcase-video-frame video.is-ready { opacity: 1; }
+
+    .showcase-video-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: linear-gradient(0deg, rgba(7, 7, 12, 0.82) 0%, transparent 32%, transparent 74%, rgba(7, 7, 12, 0.54) 100%);
+    }
+
+    .showcase-hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .showcase-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(11, 11, 18, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #f3f1ff;
+    }
+
+    .showcase-hud-bottom {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      z-index: 4;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .showcase-act-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+    }
+
+    .showcase-act-desc {
+      font-size: 12px;
+      color: #d0cbe8;
+      line-height: 1.4;
+    }
+
+    .showcase-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .shot-chip {
+      min-height: 34px;
+      padding: 0 6px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all var(--ease);
+    }
+
+    .shot-chip:hover:not(.is-active) {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .shot-chip.is-active {
+      background: var(--pill-active-bg);
+      border-color: var(--pill-active-bg);
+      color: var(--pill-active-ink);
+      font-weight: 600;
+    }
+
+    .showcase-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Compact Left Pane Layout strictly while Split-Screen Showcase is ON */
+    body[data-showcase="on"] .screen-home.is-active,
+    body[data-showcase="on"] .screen-config.is-active {
+      display: grid;
+      grid-template-columns: minmax(176px, 232px) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    body[data-showcase="on"] .home-left,
+    body[data-showcase="on"] .config-left {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      width: 100%;
+      padding: 10px 12px;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    body[data-showcase="on"] .home-left .thumb-stack,
+    body[data-showcase="on"] .config-left .video-collage,
+    body[data-showcase="on"] .config-left .card-sec-title {
+      display: none;
+    }
+
+    body[data-showcase="on"] .home-left .unit-stack,
+    body[data-showcase="on"] .config-left .avatar-grid {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      flex-wrap: nowrap;
+      width: max-content;
+    }
+
+    body[data-showcase="on"] .home-left .unit-pill {
+      width: auto;
+      min-height: 38px;
+      padding: 0 13px;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    body[data-showcase="on"] .config-left .avatar-card {
+      min-width: 134px;
+      flex-shrink: 0;
+    }
+
+    body[data-showcase="on"] .stage-slot {
+      grid-column: 1;
+      grid-row: 2;
+      min-width: 0;
+    }
+
+    body[data-showcase="on"] .robot-visual {
+      width: min(100%, 248px);
+    }
+
+    body[data-showcase="on"] .stage-caption {
+      font-size: 11px;
+      padding: 5px 10px;
+      max-width: 100%;
+    }
+
+    body[data-showcase="on"] .home-right,
+    body[data-showcase="on"] .config-right {
+      grid-column: 2;
+      grid-row: 2;
+      width: 100%;
+      padding: 16px 18px;
+      gap: 10px;
+    }
+
+    body[data-showcase="on"] .opt-row {
+      grid-template-columns: 74px 1fr;
+      gap: 8px;
+      padding: 5px 7px 5px 10px;
+    }
+
+    body[data-showcase="on"] .opt-btn {
+      min-height: 36px;
+      font-size: 13px;
+      padding: 0 8px;
+    }
+
+    body[data-showcase="on"] .sync-arch-dock { display: none; }
+    body[data-showcase="on"] .sync-card { width: min(410px, 100%); padding: 20px; }
+    body[data-showcase="on"] .chapter-tabs {
+      top: 56px;
+      left: 18px;
+      right: 18px;
+      justify-content: flex-start;
+    }
+
+    .sync-visual video {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: left center;
+      opacity: 0;
+      transition: opacity 260ms ease;
+    }
+
+    .sync-visual video.is-ready { opacity: 1; }
 
     /* ================= Main Workspace ================= */
     .stage {
@@ -1253,6 +1580,7 @@
       content: '';
       position: absolute;
       inset: 0;
+      z-index: 2;
       background: linear-gradient(90deg, rgba(7, 7, 11, 0.06) 0%, rgba(7, 7, 11, 0.22) 44%, rgba(7, 7, 11, 0.88) 76%, rgba(7, 7, 11, 0.96) 100%);
     }
 
@@ -1756,7 +2084,7 @@
     @media (max-width: 1200px) {
       .app { padding: 12px 16px; }
       .topbar { grid-template-columns: auto 1fr; }
-      .sim-controls { grid-column: 1 / -1; justify-content: flex-start; }
+      .sim-controls { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
       .screen-home, .screen-config { gap: 14px; }
       .home-left { width: 216px; }
       .home-right { width: 356px; }
@@ -1766,6 +2094,19 @@
       .stage-slot { min-width: 210px; }
       .opt-row { grid-template-columns: 76px 1fr; gap: 8px; padding: 6px 8px 6px 10px; }
       .opt-btn { font-size: 13px; padding: 0 8px; }
+    }
+
+    @media (max-width: 1100px) {
+      body[data-showcase="on"] .workspace-split {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      body[data-showcase="on"] .showcase-pane {
+        order: -1;
+      }
+      body[data-showcase="on"] .showcase-video-frame {
+        max-height: 300px;
+      }
     }
 
     @media (max-width: 920px) {
@@ -1826,7 +2167,7 @@
     }
   </style>
 </head>
-<body data-active-screen="home">
+<body data-active-screen="home" data-showcase="off">
   <canvas id="bg"></canvas>
   <div class="bg-atmosphere" aria-hidden="true"></div>
   <div class="toast-bar" id="toastBar" role="status" aria-live="polite"></div>
@@ -1869,44 +2210,80 @@
       </nav>
 
       <div class="sim-controls">
+        <button type="button" class="sim-pill sim-pill--live" id="btnToggleShowcase">同屏演示</button>
         <button type="button" class="sim-pill sim-pill--accent" id="btnSim3h">+3H 自动刷入</button>
         <button type="button" class="sim-pill sim-pill--accent" id="btnSimJump">跳至 09:00</button>
         <button type="button" class="sim-pill" id="btnSimReset">重置演示</button>
       </div>
     </header>
 
-    <!-- 5 Complete Screens -->
-    <main class="stage">
-      <section class="screen screen-home is-active" id="screen-home">
-        <aside class="glass-card home-left" id="homeLeft"></aside>
-        <div class="stage-slot" id="homeStageSlot">
-          <figure class="robot-stage" id="robotStage" aria-live="polite">
-            <div class="robot-visual" id="robotVisual">
-              <div class="robot-breath" id="robotBreath">
-                <img class="stage-img" id="stageImgA" alt="机器人动态预览" fetchpriority="high" decoding="async" />
-                <img class="stage-img" id="stageImgB" alt="机器人动态预览" decoding="async" />
+    <!-- Workspace: Left Interactive Software + Optional Right Live Robot Showcase -->
+    <div class="workspace-split">
+      <!-- 5 Complete Screens -->
+      <main class="stage">
+        <section class="screen screen-home is-active" id="screen-home">
+          <aside class="glass-card home-left" id="homeLeft"></aside>
+          <div class="stage-slot" id="homeStageSlot">
+            <figure class="robot-stage" id="robotStage" aria-live="polite">
+              <div class="robot-visual" id="robotVisual">
+                <div class="robot-breath" id="robotBreath">
+                  <img class="stage-img" id="stageImgA" alt="机器人动态预览" fetchpriority="high" decoding="async" />
+                  <img class="stage-img" id="stageImgB" alt="机器人动态预览" decoding="async" />
+                </div>
+                <div class="stage-fx" id="stageFx" aria-hidden="true"></div>
               </div>
-              <div class="stage-fx" id="stageFx" aria-hidden="true"></div>
-            </div>
-            <figcaption class="stage-caption" id="stageCaption">
-              <span class="stage-cap-dot" id="stageCapDot"></span>
-              <span class="stage-cap-phase" id="stageCapPhase">待命</span>
-              <span class="stage-cap-sep">·</span>
-              <span class="stage-cap-detail" id="stageCapDetail">等待指令</span>
-            </figcaption>
-          </figure>
+              <figcaption class="stage-caption" id="stageCaption">
+                <span class="stage-cap-dot" id="stageCapDot"></span>
+                <span class="stage-cap-phase" id="stageCapPhase">待命</span>
+                <span class="stage-cap-sep">·</span>
+                <span class="stage-cap-detail" id="stageCapDetail">等待指令</span>
+              </figcaption>
+            </figure>
+          </div>
+          <section class="glass-card home-right" id="homeRight"></section>
+        </section>
+        <section class="screen screen-config" id="screen-config">
+          <aside class="glass-card config-left" id="configLeft"></aside>
+          <div class="stage-slot" id="configStageSlot"></div>
+          <section class="glass-card config-right" id="configRight"></section>
+        </section>
+        <section class="screen screen-sync" id="screen-sync"></section>
+        <section class="screen screen-live" id="screen-live"></section>
+        <section class="screen screen-devices" id="screen-devices"></section>
+      </main>
+
+      <!-- Persistent Right Live Field-Robot Video Pane (Visible in 同屏演示 Mode) -->
+      <aside class="glass-card showcase-pane" id="showcasePane" aria-label="现场机器人同屏实景">
+        <div class="showcase-head">
+          <div class="showcase-title">
+            <span class="showcase-dot" id="showcaseDot"></span>
+            <span id="showcaseHeaderTitle">现场实景 · UNIT 01</span>
+          </div>
+          <button type="button" class="sim-pill sim-pill--accent" id="btnAutoWalkthrough">▶ 自动演练全程</button>
         </div>
-        <section class="glass-card home-right" id="homeRight"></section>
-      </section>
-      <section class="screen screen-config" id="screen-config">
-        <aside class="glass-card config-left" id="configLeft"></aside>
-        <div class="stage-slot" id="configStageSlot"></div>
-        <section class="glass-card config-right" id="configRight"></section>
-      </section>
-      <section class="screen screen-sync" id="screen-sync"></section>
-      <section class="screen screen-live" id="screen-live"></section>
-      <section class="screen screen-devices" id="screen-devices"></section>
-    </main>
+
+        <div class="showcase-video-frame">
+          <img id="showcasePoster" src="assets/showcase/shot_01_box_standby_poster.webp" alt="现场机器人画面" />
+          <video id="showcaseVideo" autoplay muted loop playsinline preload="metadata"></video>
+          <div class="showcase-video-scrim"></div>
+          <div class="showcase-hud-top">
+            <span class="showcase-badge" id="showcaseBadge">第 1 幕 · 背部贴盒待命</span>
+            <span class="showcase-badge" id="showcaseCamCode">CAM-01 · 门口实景</span>
+          </div>
+          <div class="showcase-hud-bottom">
+            <div class="showcase-act-label" id="showcaseActTitle">贴盒即上线 · 无需改造本体</div>
+            <div class="showcase-act-desc" id="showcaseActDesc">外挂小盒子 BOX-A01 吸附在机器人背部，呼吸灯柔和待命，随时接收云端技能。</div>
+          </div>
+        </div>
+
+        <div class="showcase-strip" id="showcaseStrip"></div>
+
+        <div class="showcase-foot">
+          <span id="showcaseSyncHint">随左侧操作实时联动切换</span>
+          <span style="font-family:var(--font-mono);" id="showcaseTimeLabel">12.04 14:00</span>
+        </div>
+      </aside>
+    </div>
 
     <!-- Bottom End-to-End Flow Stepper -->
     <footer class="flow-bar" id="flowBar"></footer>
@@ -2072,15 +2449,75 @@
       ];
 
       const CHAPTERS = [
-        { id: 'ch-01', short: '01 贴盒接入', dur: '00:14', poster: 'assets/robot-back-box.jpg', mp4: 'assets/01-box-attach.mp4', desc: '外挂小盒子已贴附于机器人背部并完成技能写入' },
-        { id: 'ch-02', short: '02 吧台接咖啡', dur: '00:12', poster: 'assets/robot-pickup-coffee.jpg', mp4: 'assets/02-coffee-pickup.mp4', desc: '按选定杯型与温度要求平稳托起托盘' },
-        { id: 'ch-03', short: '03 走廊端送', dur: '00:16', poster: 'assets/robot-corridor-coffee.jpg', mp4: 'assets/03-coffee-carry.mp4', desc: '防洒稳态穿过办公走廊前往公司门口会客区' },
-        { id: 'ch-04', short: '04 门口奉客', dur: '00:08', poster: 'assets/robot-serve-guest.jpg', mp4: 'assets/04-guest-serve.mp4', desc: '将热咖啡轻放到客人桌面并礼貌退回待命位' }
+        { id: 'ch-01', short: '01 贴盒接入', dur: '00:05', secDur: 5, poster: 'assets/showcase/shot_03_box_flash_poster.webp', mp4: 'assets/showcase/shot_03_box_flash.mp4', desc: '外挂小盒子已贴附于机器人背部并完成无线技能写入' },
+        { id: 'ch-02', short: '02 吧台接咖啡', dur: '00:05', secDur: 5, poster: 'assets/showcase/shot_04a_bar_pickup_poster.webp', mp4: 'assets/showcase/shot_04a_bar_pickup.mp4', desc: '按选定杯型与温度要求在吧台平稳托起托盘' },
+        { id: 'ch-03', short: '03 走廊端送', dur: '00:06', secDur: 6, poster: 'assets/showcase/shot_04b_corridor_walk_poster.webp', mp4: 'assets/showcase/shot_04b_corridor_walk.mp4', desc: '防洒稳态穿过办公走廊前往公司门口会客区' },
+        { id: 'ch-04', short: '04 门口奉客', dur: '00:06', secDur: 6, poster: 'assets/showcase/shot_04c_guest_serve_poster.webp', mp4: 'assets/showcase/shot_04c_guest_serve.mp4', desc: '将热咖啡轻放到客人桌面并礼貌退回待命位' }
+      ];
+
+      const SHOWCASE_SHOTS = [
+        {
+          id: 'shot-01', chip: '01 贴盒', act: '第 1 幕 · 背部贴盒待命',
+          title: '贴盒即上线 · 无需改造机器人本体',
+          desc: '掌心大小的外挂小盒子吸附在机器人背部，呼吸灯柔和待命，随时连接云端。',
+          sourceCam: 'CAM-01 · 门口实拍（UNIT 01）',
+          mp4: 'assets/showcase/shot_01_box_standby.mp4',
+          poster: 'assets/showcase/shot_01_box_standby_poster.webp',
+          tone: 'ok'
+        },
+        {
+          id: 'shot-02', chip: '02 待命', act: '第 2 幕 · 现场待命锁定',
+          title: '细节未确认前，物理端严格锁定待命',
+          desc: '左侧配置杯型、拉花、稳妥与温度；确认前现场机器人保持原地待命，绝不误触发。',
+          sourceCam: 'CAM-01 · 门口大厅实拍（UNIT 01）',
+          mp4: 'assets/showcase/shot_02_lobby_standby.mp4',
+          poster: 'assets/showcase/shot_02_lobby_standby_poster.webp',
+          tone: 'accent'
+        },
+        {
+          id: 'shot-03', chip: '03 刷入', act: '第 3 幕 · 技能写入激活',
+          title: '云端 3H 异步训练 → 无线刷入小盒子',
+          desc: '云端编译完成后自动无线写入背部小盒子，紫环亮起激活，支持次日离线准点执行。',
+          sourceCam: 'CAM-01 · 门口实拍（UNIT 01）',
+          mp4: 'assets/showcase/shot_03_box_flash.mp4',
+          poster: 'assets/showcase/shot_03_box_flash_poster.webp',
+          tone: 'accent'
+        },
+        {
+          id: 'shot-04a', chip: '04A 接杯', act: '第 4 幕 A · 吧台稳端接杯',
+          title: '次日到点自动唤醒 · 吧台平稳起托',
+          desc: '抵达约定服务时间窗口，小盒子自动唤醒机器人，双手稳健托起热拿铁托盘。',
+          sourceCam: 'CAM-01 · 吧台实拍（UNIT 01）',
+          mp4: 'assets/showcase/shot_04a_bar_pickup.mp4',
+          poster: 'assets/showcase/shot_04a_bar_pickup_poster.webp',
+          tone: 'ok'
+        },
+        {
+          id: 'shot-04b', chip: '04B 走廊', act: '第 4 幕 B · 走廊防洒端送',
+          title: '防洒陀螺仪稳态穿过办公走廊',
+          desc: '行进过程中双臂实时水平稳态控制，杯中拉花与热咖啡纹丝不动。',
+          sourceCam: 'CAM-01 · 走廊实拍（UNIT 01）',
+          mp4: 'assets/showcase/shot_04b_corridor_walk.mp4',
+          poster: 'assets/showcase/shot_04b_corridor_walk_poster.webp',
+          tone: 'ok'
+        },
+        {
+          id: 'shot-04c', chip: '04C 奉客', act: '第 4 幕 C · 门口优雅奉客',
+          title: '轻柔落杯致意 · 退回待命完成闭环',
+          desc: '将热拿铁稳放至客人桌面，礼貌收回空托盘并后退归位，整件事自主交付完成。',
+          sourceCam: 'CAM-01 · 门口会客实拍（UNIT 01）',
+          mp4: 'assets/showcase/shot_04c_guest_serve.mp4',
+          poster: 'assets/showcase/shot_04c_guest_serve_poster.webp',
+          tone: 'ok'
+        }
       ];
 
       // ================= Single Source of Truth =================
       const state = {
         activeTab: 'home',         // 'home' | 'config' | 'sync' | 'live' | 'devices'
+        showcaseMode: false,       // true -> split-screen live robot showcase alongside interactive app
+        showcasePinnedShotId: null,
+        showcaseAutoRunning: false,
         robots: INITIAL_ROBOTS.map((r) => ({ ...r })),
         selectedRobotId: 'unit-01',
         simNowMs: INITIAL_SIM_MS,
@@ -2544,13 +2981,218 @@
       function selectRobot(id, targetTab) {
         if (!hasRobot(id)) return;
         state.selectedRobotId = id;
+        state.showcasePinnedShotId = null;
         if (targetTab) state.activeTab = targetTab;
         render();
       }
 
       function setTab(tab) {
         state.activeTab = tab;
+        state.showcasePinnedShotId = null;
         render();
+      }
+
+      function setShowcaseMode(on) {
+        state.showcaseMode = Boolean(on);
+        if (!state.showcaseMode) stopAutoWalkthrough(true);
+        render();
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(refreshStageRingBounds);
+        }
+      }
+
+      function pinShowcaseShot(shotId) {
+        if (!SHOWCASE_SHOTS.some((s) => s.id === shotId)) return;
+        stopAutoWalkthrough(true);
+        state.showcasePinnedShotId = shotId;
+        syncShowcasePane();
+      }
+
+      function isExactLatteFootage(robot, task) {
+        if (!robot || robot.id !== 'unit-01') return false;
+        if (!task) return true;
+        return task.params.q1 === '陶瓷杯' && task.params.q2 === '标准拉花' && task.params.q4 !== '冰饮';
+      }
+
+      function resolveShowcaseShot() {
+        const robot = getRobot(state.selectedRobotId);
+        const task = getTask(robot.id);
+        const sc = getSc(robot.scenarioId);
+        const byId = (id) => SHOWCASE_SHOTS.find((s) => s.id === id) || SHOWCASE_SHOTS[0];
+        const isPrimaryUnit = robot.id === 'unit-01';
+        const exactLatte = isExactLatteFootage(robot, task);
+        const formatCam = (s) => {
+          if (!isPrimaryUnit) return `参考画面：UNIT 01 门口（当前控制 ${robot.code} · ${robot.place}）`;
+          if (!exactLatte && (s.id === 'shot-04a' || s.id === 'shot-04b' || s.id === 'shot-04c')) {
+            return `${s.sourceCam} · 陶瓷杯热拿铁示例`;
+          }
+          return s.sourceCam;
+        };
+        const formatDesc = (s) => {
+          if (isPrimaryUnit && !exactLatte && (s.id === 'shot-04a' || s.id === 'shot-04b' || s.id === 'shot-04c')) {
+            return `当前任务为「${task.params.q1} · ${task.params.q4}」，右侧以白陶瓷杯热拿铁实拍片段演示完整端送动作闭环。`;
+          }
+          return s.desc;
+        };
+
+        if (state.showcasePinnedShotId) {
+          const s = byId(state.showcasePinnedShotId);
+          return {
+            ...s,
+            desc: formatDesc(s),
+            pinned: true,
+            autoChain: false,
+            chapterId: null,
+            badge: `${s.act}（手动预览）`,
+            cam: formatCam(s),
+            headerTitle: isPrimaryUnit
+              ? `现场实景 · UNIT 01 ← BOX-A01`
+              : `参考实拍（UNIT 01） · 当前控制 ${robot.code}`
+          };
+        }
+
+        let shot = byId('shot-01');
+        let badge = shot.act;
+        let autoChain = false;
+        let chapterId = null;
+
+        if (task && task.status === 'completed') {
+          shot = byId('shot-04c');
+          badge = `第 5 幕 · 已完成 ${fmtClock(task.completedAtMs || state.simNowMs)}`;
+        } else if ((task && task.status === 'executing') || state.activeTab === 'live') {
+          const chMap = { 'ch-01': 'shot-03', 'ch-02': 'shot-04a', 'ch-03': 'shot-04b', 'ch-04': 'shot-04c' };
+          chapterId = state.activeChapterId;
+          shot = byId(chMap[chapterId] || 'shot-04b');
+          autoChain = Boolean(task && task.status === 'executing');
+          badge = autoChain
+            ? `LIVE · ${fmtClock(state.simNowMs)} · ${shot.chip}${exactLatte ? '' : '（热拿铁示例）'}`
+            : `动作预览 · ${shot.chip}`;
+        } else if ((task && (task.status === 'preparing' || task.status === 'flashing' || task.status === 'ready')) || state.activeTab === 'sync') {
+          shot = byId('shot-03');
+          if (task && task.status === 'flashing') badge = `第 3 幕 · 写入 ${robot.boxId} ${task.flashProgress}%`;
+          else if (task && task.status === 'ready') badge = `第 3 幕 · ${robot.boxId} 已写入就绪`;
+          else if (task && task.status === 'preparing') badge = `第 3 幕 · 云端训练 03H`;
+          else badge = shot.act;
+        } else if ((task && task.status === 'clarifying') || state.activeTab === 'config') {
+          shot = byId('shot-02');
+          badge = task ? `第 2 幕 · 待确认细节（现场锁定）` : `第 2 幕 · 默认配置预览`;
+        } else {
+          shot = byId('shot-01');
+          badge = `第 1 幕 · ${robot.boxId} 贴盒待命`;
+        }
+
+        return {
+          ...shot,
+          desc: formatDesc(shot),
+          pinned: false,
+          autoChain,
+          chapterId,
+          badge,
+          cam: formatCam(shot),
+          headerTitle: isPrimaryUnit
+            ? `现场实景 · UNIT 01 ← BOX-A01`
+            : `参考实拍（UNIT 01） · 当前控制 ${robot.code}（${sc.title}）`
+        };
+      }
+
+      let walkthroughTimers = [];
+      let walkthroughSnapshot = null;
+
+      function cloneSessionSnapshot() {
+        return {
+          activeTab: state.activeTab,
+          selectedRobotId: state.selectedRobotId,
+          simNowMs: state.simNowMs,
+          robots: state.robots.map((r) => ({ ...r })),
+          drafts: { ...state.drafts },
+          stageFocus: JSON.parse(JSON.stringify(state.stageFocus)),
+          tasks: JSON.parse(JSON.stringify(state.tasks)),
+          uploadedMedia: { ...state.uploadedMedia },
+          activeChapterId: state.activeChapterId,
+          playerPlaying: state.playerPlaying
+        };
+      }
+
+      function restoreWalkthroughSnapshot() {
+        if (!walkthroughSnapshot) return;
+        Object.keys(state.timers).forEach(clearTimer);
+        const snap = walkthroughSnapshot;
+        walkthroughSnapshot = null;
+        state.activeTab = snap.activeTab;
+        state.selectedRobotId = snap.selectedRobotId;
+        state.simNowMs = snap.simNowMs;
+        state.robots = snap.robots;
+        state.drafts = snap.drafts;
+        state.stageFocus = snap.stageFocus;
+        state.tasks = snap.tasks;
+        state.uploadedMedia = snap.uploadedMedia;
+        state.activeChapterId = snap.activeChapterId;
+        state.playerPlaying = snap.playerPlaying;
+        // Resume any task that was mid-flashing cleanly
+        Object.values(state.tasks).forEach((t) => {
+          if (t && t.status === 'flashing') finishFlash(t);
+        });
+      }
+
+      function stopAutoWalkthrough(restoreSession) {
+        walkthroughTimers.forEach((tid) => clearTimeout(tid));
+        walkthroughTimers = [];
+        const wasRunning = state.showcaseAutoRunning;
+        state.showcaseAutoRunning = false;
+        if (wasRunning && restoreSession && walkthroughSnapshot) {
+          restoreWalkthroughSnapshot();
+          render();
+        } else {
+          const btn = typeof document !== 'undefined' ? document.getElementById('btnAutoWalkthrough') : null;
+          if (btn) btn.textContent = '▶ 自动演练全程';
+        }
+      }
+
+      function toggleAutoWalkthrough() {
+        if (state.showcaseAutoRunning) {
+          stopAutoWalkthrough(true);
+          showToast('已停止自动演练并恢复原会话状态');
+          return;
+        }
+        walkthroughTimers.forEach((tid) => clearTimeout(tid));
+        walkthroughTimers = [];
+        walkthroughSnapshot = cloneSessionSnapshot();
+        Object.keys(state.timers).forEach(clearTimer);
+
+        // Start clean isolated 5-act walkthrough without touching saved snapshot or revoking user media URLs
+        state.robots = INITIAL_ROBOTS.map((r) => ({ ...r }));
+        state.activeTab = 'home';
+        state.selectedRobotId = 'unit-01';
+        state.simNowMs = INITIAL_SIM_MS;
+        state.tasks = {};
+        state.stageFocus = {};
+        state.uploadedMedia = {};
+        state.activeChapterId = 'ch-02';
+        state.addModalOpen = false;
+        state.drafts = { 'unit-01': '明天 09:00-10:00 给门口客人端咖啡' };
+        state.showcaseMode = true;
+        state.showcasePinnedShotId = null;
+        state.showcaseAutoRunning = true;
+        render();
+        showToast('开始自动演练 5 幕完整闭环（结束后自动恢复原会话）');
+
+        const steps = [
+          [2600, () => { submitCommand(); }],
+          [5600, () => { setParam('unit-01', 'q1', '陶瓷杯'); setParam('unit-01', 'q2', '标准拉花'); }],
+          [8200, () => { confirmAndTrain('unit-01'); }],
+          [11600, () => { advance3Hours(false); }],
+          [16000, () => { jumpToWindow(); }],
+          [21400, () => { state.activeChapterId = 'ch-03'; render(); }],
+          [27600, () => { state.activeChapterId = 'ch-04'; render(); }],
+          [33800, () => { markDone('unit-01'); }],
+          [37200, () => { stopAutoWalkthrough(true); showToast('5 幕演练完成，已恢复你的原会话'); }]
+        ];
+        steps.forEach(([ms, fn]) => {
+          walkthroughTimers.push(setTimeout(() => {
+            if (!state.showcaseAutoRunning) return;
+            fn();
+          }, ms));
+        });
       }
 
       function updateDraft(robotId, text, isUserAction, opts) {
@@ -2727,13 +3369,25 @@
         render();
       }
 
+      function enterExecuting(t) {
+        const wasExec = t.status === 'executing';
+        t.status = 'executing';
+        t.missedWindow = false;
+        t.gate = null;
+        if (!wasExec && t.robotId === state.selectedRobotId) {
+          state.activeChapterId = 'ch-02';
+          state.playerSec = 0;
+          state.playerPlaying = true;
+        }
+      }
+
       function finishFlash(t) {
         clearTimer(t.robotId);
         t.flashProgress = 100;
         t.flashedAtMs = state.simNowMs;
         t.gate = null;
         if (state.simNowMs >= t.serviceStartMs && state.simNowMs < t.serviceEndMs) {
-          t.status = 'executing'; t.missedWindow = false;
+          enterExecuting(t);
         } else if (state.simNowMs >= t.serviceEndMs) {
           t.status = 'ready'; t.missedWindow = true; t.gate = '已刷入，但原定窗口已结束，未补执行';
         } else {
@@ -2773,7 +3427,7 @@
             }
           } else if (t.status === 'ready' && !t.missedWindow) {
             if (nowMs >= t.serviceStartMs && nowMs < t.serviceEndMs) {
-              t.status = 'executing'; t.gate = null;
+              enterExecuting(t);
             } else if (nowMs >= t.serviceEndMs) {
               t.status = 'completed'; t.completedAtMs = t.serviceEndMs; t.gate = null;
             }
@@ -2806,7 +3460,7 @@
         const cur = getTask(state.selectedRobotId);
         if (cur && cur.status === 'executing') {
           state.activeTab = 'live';
-          state.activeChapterId = 'ch-03';
+          state.activeChapterId = 'ch-02';
           state.playerPlaying = true;
         }
         render();
@@ -2857,6 +3511,9 @@
         state.simNowMs = INITIAL_SIM_MS;
         state.tasks = {};
         state.stageFocus = {};
+        state.showcasePinnedShotId = null;
+        walkthroughSnapshot = null;
+        stopAutoWalkthrough(false);
         state.uploadedMedia = {};
         state.activeChapterId = 'ch-03';
         state.addModalOpen = false;
@@ -3074,8 +3731,15 @@
       // ================= Screen Renderers =================
       function renderTopbar() {
         document.body.dataset.activeScreen = state.activeTab;
+        document.body.dataset.showcase = state.showcaseMode ? 'on' : 'off';
         document.getElementById('topClock').textContent = fmtClock(state.simNowMs);
         document.getElementById('btnSimJump').textContent = `跳至 ${fmtClock(nextJumpTargetMs()).split(' ')[1]}`;
+
+        const scBtn = document.getElementById('btnToggleShowcase');
+        if (scBtn) {
+          scBtn.classList.toggle('is-on', state.showcaseMode);
+          scBtn.textContent = state.showcaseMode ? '退出同屏' : '同屏演示';
+        }
 
         const activeTasks = Object.values(state.tasks).filter(Boolean).length;
         const badge = document.getElementById('syncBadge');
@@ -3089,6 +3753,71 @@
           sec.classList.toggle('is-active', sec.id === `screen-${state.activeTab}`);
         });
         document.getElementById('addBoxModal').classList.toggle('is-open', state.addModalOpen);
+      }
+
+      function syncShowcasePane() {
+        if (typeof document === 'undefined' || !state.showcaseMode) return;
+        const pane = document.getElementById('showcasePane');
+        if (!pane) return;
+
+        const robot = getRobot(state.selectedRobotId);
+        const shot = resolveShowcaseShot();
+
+        const headerTitle = document.getElementById('showcaseHeaderTitle');
+        const dot = document.getElementById('showcaseDot');
+        const badge = document.getElementById('showcaseBadge');
+        const cam = document.getElementById('showcaseCamCode');
+        const actTitle = document.getElementById('showcaseActTitle');
+        const actDesc = document.getElementById('showcaseActDesc');
+        const syncHint = document.getElementById('showcaseSyncHint');
+        const timeLabel = document.getElementById('showcaseTimeLabel');
+        const walkBtn = document.getElementById('btnAutoWalkthrough');
+        const strip = document.getElementById('showcaseStrip');
+        const poster = document.getElementById('showcasePoster');
+        const video = document.getElementById('showcaseVideo');
+
+        if (headerTitle) headerTitle.textContent = shot.headerTitle;
+        if (dot) dot.classList.toggle('is-accent', shot.tone === 'accent');
+        if (badge) badge.textContent = shot.badge;
+        if (cam) cam.textContent = shot.cam;
+        if (actTitle) actTitle.textContent = shot.title;
+        if (actDesc) actDesc.textContent = shot.desc;
+        if (syncHint) syncHint.textContent = shot.pinned ? '手动点选镜头预览（操作左侧即恢复自动联动）' : '已与左侧软件状态实时联动';
+        if (timeLabel) timeLabel.textContent = fmtClock(state.simNowMs);
+        if (walkBtn) walkBtn.textContent = state.showcaseAutoRunning ? '■ 停止演练' : '▶ 自动演练全程';
+
+        if (strip) {
+          strip.innerHTML = SHOWCASE_SHOTS.map((s) => `
+            <button type="button" class="shot-chip ${s.id === shot.id ? 'is-active' : ''}" data-showcase-shot="${s.id}">${esc(s.chip)}</button>
+          `).join('');
+        }
+
+        if (video) {
+          // When left 04 Live screen is active, left player owns chapter pacing & pause; right pane only follows
+          const rightOwnsChain = Boolean(shot.autoChain && state.activeTab !== 'live');
+          video.loop = !rightOwnsChain;
+          video.dataset.chapterId = shot.chapterId || '';
+          if (video.dataset.shotId !== shot.id) {
+            video.dataset.shotId = shot.id;
+            if (poster) poster.src = shot.poster;
+            video.classList.remove('is-ready');
+            video.onloadeddata = () => {
+              video.classList.add('is-ready');
+              if (typeof video.play === 'function') video.play().catch(() => {});
+            };
+            video.onended = () => {
+              if (!state.showcaseMode || state.showcasePinnedShotId || state.activeTab === 'live') return;
+              const t = getTask(state.selectedRobotId);
+              const playedCh = video.dataset.chapterId;
+              if (t && t.status === 'executing' && playedCh && playedCh === state.activeChapterId) {
+                if (playedCh === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
+                else if (playedCh === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
+                else { video.currentTime = 0; video.play().catch(() => {}); }
+              }
+            };
+            video.src = shot.mp4;
+          }
+        }
       }
 
       function renderHome(preservePromptInput) {
@@ -3269,19 +3998,19 @@
             <button type="button" class="video-thumb" data-open-chapter="ch-02">
               <img src="${CHAPTERS[1].poster}" alt="接取咖啡" loading="lazy" />
               <span class="play-circle">${ICONS.play}</span>
-              <span class="thumb-cap">02 吧台接咖啡</span>
-              <span class="dur-badge">00:12</span>
+              <span class="thumb-cap">${esc(CHAPTERS[1].short)}</span>
+              <span class="dur-badge">${esc(CHAPTERS[1].dur)}</span>
             </button>
             <div class="video-collage__row">
               <button type="button" class="video-thumb" data-open-chapter="ch-04">
                 <img src="${CHAPTERS[3].poster}" alt="门口奉客" loading="lazy" />
                 <span class="play-circle" style="width:28px;height:28px;">${ICONS.play}</span>
-                <span class="dur-badge">00:08</span>
+                <span class="dur-badge">${esc(CHAPTERS[3].dur)}</span>
               </button>
               <button type="button" class="video-thumb" data-open-chapter="ch-03">
                 <img src="${CHAPTERS[2].poster}" alt="走廊端送" loading="lazy" />
                 <span class="play-circle" style="width:28px;height:28px;">${ICONS.play}</span>
-                <span class="dur-badge">00:16</span>
+                <span class="dur-badge">${esc(CHAPTERS[2].dur)}</span>
               </button>
             </div>
           </div>
@@ -3366,9 +4095,14 @@
 
         const otherUnit = state.robots.find((r) => r.id !== robot.id) || state.robots[0];
 
+        const syncVideoSrc = isPulsing || (task && task.status === 'ready')
+          ? 'assets/showcase/shot_03_box_flash.mp4'
+          : 'assets/showcase/shot_01_box_standby.mp4';
+
         el.innerHTML = `
           <div class="sync-visual">
             <img src="assets/robot-back-box.jpg" alt="${esc(robot.code)} 背部外挂小盒子 ${esc(robot.boxId)}" />
+            <video src="${syncVideoSrc}" autoplay muted loop playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>
             <div class="pod-pulse ${isPulsing ? 'is-animating' : ''}"></div>
           </div>
 
@@ -3452,27 +4186,35 @@
         const isExec = Boolean(task && task.status === 'executing');
         const isDone = Boolean(task && task.status === 'completed');
         const isCoffeeDemo = sc.id === 'coffee';
+        const exactLatte = isExactLatteFootage(robot, task);
+        const footageNote = media
+          ? ''
+          : (!isCoffeeDemo ? '（动作演示参考画面）' : (!exactLatte ? '（陶瓷杯热拿铁实拍示例）' : ''));
         const badgeCls = isDone ? 'is-done' : isExec ? '' : 'is-preview';
         const badgeText = isDone
           ? `已完成 · ${sc.title} · ${fmtClock(task.completedAtMs || state.simNowMs)}`
           : isExec
-            ? `LIVE · ${fmtClock(state.simNowMs)} · ${robot.code} ← ${robot.boxId}${isCoffeeDemo ? '' : '（动作演示参考画面）'}`
-            : `动作预览 · ${isCoffeeDemo ? chapter.short : `${sc.title}（示例参考画面）`}（尚未到执行窗口）`;
+            ? `LIVE · ${fmtClock(state.simNowMs)} · ${robot.code} ← ${robot.boxId}${footageNote}`
+            : `动作预览 · ${isCoffeeDemo ? chapter.short : `${sc.title}（示例参考画面）`}${!exactLatte && isCoffeeDemo && !media ? '（陶瓷杯热拿铁示例）' : ''}（尚未到执行窗口）`;
 
         const specText = task
           ? `${fmtWindow(task.serviceStartMs, task.serviceEndMs, state.simNowMs)} · ${sc.questions.map((q) => task.params[q.key]).join(' · ')}`
           : sc.questions.map((q) => q.opts[0]).join(' · ');
 
-        const pct = Math.min(100, (state.playerSec / state.playerDur) * 100);
-        const secStr = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / 01:36`;
+        const isImageUpload = Boolean(media && media.type === 'image');
+        const chapDur = chapter.secDur || 6;
+        const clampedSec = Math.min(chapDur, state.playerSec % (chapDur + 1));
+        const pct = isImageUpload ? Math.min(100, (clampedSec / chapDur) * 100) : 0;
+        const secStr = `${pad2(Math.floor(clampedSec / 60))}:${pad2(Math.floor(clampedSec % 60))} / ${chapter.dur}`;
 
-        const posterSrc = media && media.type === 'image' ? media.url : chapter.poster;
+        const posterSrc = isImageUpload ? media.url : chapter.poster;
         const videoSrc = media && media.type === 'video' ? media.url : chapter.mp4;
 
+        const autoChainLive = Boolean(isExec && !media);
         el.innerHTML = `
           <div class="cinema-box">
             <img class="cinema-media cinema-media--still ${state.playerPlaying ? '' : 'is-paused'}" src="${posterSrc}" alt="${esc(chapter.short)}" />
-            <video id="liveVideo" class="cinema-video" src="${videoSrc}" autoplay muted loop playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>
+            ${isImageUpload ? '' : `<video id="liveVideo" class="cinema-video" data-chapter-id="${chapter.id}" src="${videoSrc}" ${state.playerPlaying ? 'autoplay' : ''} muted ${autoChainLive ? '' : 'loop'} playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>`}
             <div class="cinema-scrim"></div>
 
             <div class="live-badge ${badgeCls}">
@@ -3524,6 +4266,30 @@
             </div>
           </div>
         `;
+
+        const lv = document.getElementById('liveVideo');
+        if (lv) {
+          const syncLiveProgress = () => {
+            const dur = Number.isFinite(lv.duration) && lv.duration > 0 ? lv.duration : chapDur;
+            const cur = Number.isFinite(lv.currentTime) ? lv.currentTime : 0;
+            const tc = document.getElementById('timeCode');
+            const fill = document.querySelector('#scrubTrack .scrub-fill');
+            if (tc) tc.textContent = `${pad2(Math.floor(cur / 60))}:${pad2(Math.floor(cur % 60))} / ${pad2(Math.floor(dur / 60))}:${pad2(Math.round(dur % 60))}`;
+            if (fill) fill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+          };
+          lv.onloadedmetadata = syncLiveProgress;
+          lv.ontimeupdate = syncLiveProgress;
+          lv.onended = () => {
+            const t = getTask(state.selectedRobotId);
+            const playedCh = lv.dataset.chapterId;
+            if (t && t.status === 'executing' && !state.uploadedMedia[t.robotId] && playedCh === state.activeChapterId) {
+              if (playedCh === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
+              else if (playedCh === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
+              else { lv.currentTime = 0; lv.play().catch(() => {}); }
+            }
+          };
+          if (!state.playerPlaying && typeof lv.pause === 'function') lv.pause();
+        }
       }
 
       function renderDevices() {
@@ -3624,6 +4390,7 @@
         else if (state.activeTab === 'live') renderLive();
         else if (state.activeTab === 'devices') renderDevices();
         syncRobotStage();
+        syncShowcasePane();
         renderFlowBar();
       }
 
@@ -3632,6 +4399,13 @@
 
       if (typeof document !== 'undefined') {
         document.addEventListener('click', (e) => {
+          const btnEl = e.target.closest('button');
+          if (btnEl && btnEl.id !== 'btnAutoWalkthrough' && state.showcaseAutoRunning) {
+            stopAutoWalkthrough(true);
+            showToast('已停止自动演练并恢复原会话');
+            return;
+          }
+
           const fillBtn = e.target.closest('button[data-fill-prompt]');
           if (fillBtn) {
             const p = fillBtn.dataset.fillPrompt;
@@ -3663,22 +4437,27 @@
 
           const chBtn = e.target.closest('button[data-chapter]');
           if (chBtn) {
+            stopAutoWalkthrough(true);
+            state.showcasePinnedShotId = null;
             state.activeChapterId = chBtn.dataset.chapter;
-            renderLive();
+            render();
             return;
           }
 
+          const shotBtn = e.target.closest('button[data-showcase-shot]');
+          if (shotBtn) { pinShowcaseShot(shotBtn.dataset.showcaseShot); return; }
+
           const optBtn = e.target.closest('button[data-p-key]');
-          if (optBtn) { setParam(optBtn.dataset.pRobot, optBtn.dataset.pKey, optBtn.dataset.pVal); return; }
+          if (optBtn) { state.showcasePinnedShotId = null; setParam(optBtn.dataset.pRobot, optBtn.dataset.pKey, optBtn.dataset.pVal); return; }
 
           const confirmBtn = e.target.closest('button[data-confirm]');
-          if (confirmBtn) { confirmAndTrain(confirmBtn.dataset.confirm); return; }
+          if (confirmBtn) { state.showcasePinnedShotId = null; confirmAndTrain(confirmBtn.dataset.confirm); return; }
 
           const reeditBtn = e.target.closest('button[data-reedit]');
-          if (reeditBtn) { reopenForReedit(reeditBtn.dataset.reedit); return; }
+          if (reeditBtn) { state.showcasePinnedShotId = null; reopenForReedit(reeditBtn.dataset.reedit); return; }
 
           const doneBtn = e.target.closest('button[data-mark-done]');
-          if (doneBtn) { markDone(doneBtn.dataset.markDone); return; }
+          if (doneBtn) { state.showcasePinnedShotId = null; markDone(doneBtn.dataset.markDone); return; }
 
           const unitBtn = e.target.closest('button[data-unit]');
           const tabBtn = e.target.closest('button[data-tab]');
@@ -3691,18 +4470,24 @@
 
           const id = e.target.closest('button')?.id;
           if (!id) return;
-          if (id === 'btnHomeSend') submitCommand();
-          else if (id === 'btnSim3h' || id === 'btnSync3h') advance3Hours(false);
-          else if (id === 'btnSimJump' || id === 'btnSyncJump' || id === 'btnLiveJump') jumpToWindow();
+          if (id === 'btnToggleShowcase') setShowcaseMode(!state.showcaseMode);
+          else if (id === 'btnAutoWalkthrough') toggleAutoWalkthrough();
+          else if (id === 'btnHomeSend') { state.showcasePinnedShotId = null; submitCommand(); }
+          else if (id === 'btnSim3h' || id === 'btnSync3h') { state.showcasePinnedShotId = null; advance3Hours(false); }
+          else if (id === 'btnSimJump' || id === 'btnSyncJump' || id === 'btnLiveJump') { state.showcasePinnedShotId = null; jumpToWindow(); }
           else if (id === 'btnSimReset') resetAll();
           else if (id === 'btnReplaceVideo') document.getElementById('videoFileInput').click();
           else if (id === 'btnTogglePlay') {
             state.playerPlaying = !state.playerPlaying;
             const v = document.getElementById('liveVideo');
-            if (v && v.classList.contains('is-ready')) {
-              if (state.playerPlaying) v.play(); else v.pause();
+            if (v) {
+              if (state.playerPlaying && typeof v.play === 'function') v.play().catch(() => {});
+              else if (!state.playerPlaying && typeof v.pause === 'function') v.pause();
             }
-            renderLive();
+            const still = document.querySelector('#screen-live .cinema-media--still');
+            if (still) still.classList.toggle('is-paused', !state.playerPlaying);
+            const ctl = document.getElementById('btnTogglePlay');
+            if (ctl) ctl.innerHTML = state.playerPlaying ? ICONS.pause : ICONS.play;
           } else if (id === 'btnOpenAddBox') {
             state.addModalOpen = true;
             const nextNum = pad2(state.robots.length + 1);
@@ -3716,8 +4501,11 @@
             attachNewBox(document.getElementById('newRobotPlace')?.value, document.getElementById('newRobotBox')?.value);
           } else if (id === 'btnNewTaskAfterDone') {
             const rid = state.selectedRobotId;
+            const curT = getTask(rid);
+            if (!curT || curT.status !== 'completed') return;
             delete state.tasks[rid];
             delete state.stageFocus[rid];
+            state.showcasePinnedShotId = null;
             state.drafts[rid] = getRobot(rid).preset;
             state.activeTab = 'home';
             render();
@@ -3779,19 +4567,22 @@
             const logEl = document.querySelector('#syncLiveLog span:first-child');
             if (logEl) logEl.textContent = getTrainLogs(curRobot, getSc(curRobot.scenarioId))[state.trainTick % 4];
           }
-          if (state.activeTab === 'live' && state.playerPlaying) {
-            state.playerSec = (state.playerSec + 1) % state.playerDur;
+          if (state.activeTab === 'live' && state.playerPlaying && !document.getElementById('liveVideo')) {
+            const ch = CHAPTERS.find((c) => c.id === state.activeChapterId) || CHAPTERS[2];
+            const d = ch.secDur || 6;
+            state.playerSec = (state.playerSec + 1) % (d + 1);
             const tc = document.getElementById('timeCode');
             const fill = document.querySelector('#scrubTrack .scrub-fill');
-            if (tc) tc.textContent = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / 01:36`;
-            if (fill) fill.style.width = `${(state.playerSec / state.playerDur) * 100}%`;
+            if (tc) tc.textContent = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / ${ch.dur}`;
+            if (fill) fill.style.width = `${(state.playerSec / d) * 100}%`;
           }
         }, 1400);
 
         if (typeof window !== 'undefined') {
           window.__SKILLBOX_AXON__ = {
-            state, SCENARIOS, CHAPTERS, ROBOT_MEDIA,
-            selectRobot, setTab, updateDraft, parseDraftParams, resolveStageView,
+            state, SCENARIOS, CHAPTERS, ROBOT_MEDIA, SHOWCASE_SHOTS,
+            selectRobot, setTab, setShowcaseMode, pinShowcaseShot, resolveShowcaseShot, toggleAutoWalkthrough,
+            updateDraft, parseDraftParams, resolveStageView,
             getRobotAvatar, submitCommand, setParam, confirmAndTrain,
             reopenForReedit, advance3Hours, jumpToWindow, markDone,
             attachNewBox, resetAll, getTask, getRobot, fmtClock, fmtWindow
