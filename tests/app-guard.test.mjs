@@ -75,7 +75,7 @@ function loadApp(extraDoc) {
   api.jumpToWindow();
   assert.equal(api.getTask('unit-01').status, 'executing');
   assert.equal(api.state.activeTab, 'live');
-  assert.equal(api.state.activeChapterId, 'ch-03');
+  assert.equal(api.state.activeChapterId, 'ch-02');
 
   api.markDone('unit-01');
   assert.equal(api.getTask('unit-01').status, 'completed');
@@ -446,4 +446,61 @@ function loadApp(extraDoc) {
   assert.equal(nodes.stageImgB.classList.contains('is-visible'), false, 'stale unit-02 load must be dropped after returning to unit-01');
 }
 
-console.log('ALL 12 V2 END-TO-END & DYNAMIC STAGE GUARD TESTS PASSED');
+// 13. v3.0.0 showcase video manifest, size budget (<= 4 MiB total) & 5-act split-screen mapping
+{
+  const { api } = loadApp();
+  let mp4Bytes = 0;
+  let posterBytes = 0;
+  assert.equal(api.SHOWCASE_SHOTS.length, 6, 'must define all 6 showcase shots');
+  for (const s of api.SHOWCASE_SHOTS) {
+    const mp4Path = path.join(rootDir, s.mp4);
+    const posterPath = path.join(rootDir, s.poster);
+    assert.ok(fs.existsSync(mp4Path), `missing showcase mp4: ${s.mp4}`);
+    assert.ok(fs.existsSync(posterPath), `missing showcase poster: ${s.poster}`);
+    mp4Bytes += fs.statSync(mp4Path).size;
+    posterBytes += fs.statSync(posterPath).size;
+  }
+  assert.ok(mp4Bytes <= 4 * 1024 * 1024, `total showcase MP4s ${mp4Bytes} exceed 4 MiB web budget`);
+  assert.ok(posterBytes <= 300 * 1024, `total showcase posters ${posterBytes} exceed 300 KiB budget`);
+
+  for (const ch of api.CHAPTERS) {
+    assert.ok(fs.existsSync(path.join(rootDir, ch.mp4)), `chapter mp4 must exist: ${ch.mp4}`);
+    assert.ok(fs.existsSync(path.join(rootDir, ch.poster)), `chapter poster must exist: ${ch.poster}`);
+  }
+
+  // Verify 5-act automatic mapping across real software transitions
+  api.setShowcaseMode(true);
+  assert.equal(api.state.showcaseMode, true);
+  assert.equal(api.resolveShowcaseShot().id, 'shot-01', 'Act 1 home idle -> shot-01');
+
+  api.submitCommand();
+  assert.equal(api.resolveShowcaseShot().id, 'shot-02', 'Act 2 config clarifying -> shot-02');
+
+  api.confirmAndTrain('unit-01');
+  assert.equal(api.resolveShowcaseShot().id, 'shot-03', 'Act 3 sync training/flashing -> shot-03');
+
+  api.advance3Hours(true);
+  assert.equal(api.resolveShowcaseShot().id, 'shot-03', 'Act 3 ready -> shot-03');
+
+  api.jumpToWindow();
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04a', 'Act 4A executing starts at bar pickup');
+  assert.equal(api.resolveShowcaseShot().autoChain, true);
+
+  api.state.activeChapterId = 'ch-03';
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04b', 'Act 4B corridor walk');
+
+  api.state.activeChapterId = 'ch-04';
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04c', 'Act 4C guest serve');
+
+  api.markDone('unit-01');
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04c', 'Act 5 completed stays on serve conclusion');
+
+  // Pinning a shot manually overrides live shot, and switching tab clears pin cleanly
+  api.pinShowcaseShot('shot-02');
+  assert.equal(api.resolveShowcaseShot().id, 'shot-02');
+  assert.equal(api.resolveShowcaseShot().pinned, true);
+  api.setTab('home');
+  assert.equal(api.resolveShowcaseShot().pinned, false);
+}
+
+console.log('ALL 13 V3 END-TO-END, STAGE & SHOWCASE VIDEO GUARD TESTS PASSED');
