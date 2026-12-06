@@ -87,9 +87,9 @@
     /* ================= Top Navigation Bar ================= */
     .topbar {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       flex-shrink: 0;
       min-height: 44px;
     }
@@ -129,6 +129,7 @@
     }
 
     .seg-nav {
+      justify-self: center;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -186,13 +187,13 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
     }
 
     .sim-pill {
       min-height: 34px;
-      padding: 0 13px;
+      padding: 0 11px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.055);
       border: 1px solid var(--border);
@@ -255,17 +256,20 @@
     .showcase-pane {
       display: none;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 16px 18px;
+      justify-content: center;
+      gap: 14px;
+      padding: 18px;
       min-width: 0;
       min-height: 0;
-      overflow: hidden;
+      overflow-y: auto;
+      scrollbar-width: none;
     }
+
+    .showcase-pane::-webkit-scrollbar { display: none; }
 
     body[data-showcase="on"] .workspace-split {
       display: grid;
-      grid-template-columns: minmax(0, 1.32fr) minmax(390px, 0.92fr);
+      grid-template-columns: minmax(0, 1.24fr) minmax(420px, 0.96fr);
       align-items: stretch;
     }
 
@@ -307,8 +311,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      flex: 1;
-      min-height: 210px;
+      flex: 0 0 auto;
       border-radius: 16px;
       overflow: hidden;
       background: #08080e;
@@ -526,6 +529,12 @@
 
     body[data-showcase="on"] .sync-arch-dock { display: none; }
     body[data-showcase="on"] .sync-card { width: min(410px, 100%); padding: 20px; }
+    body[data-showcase="on"] .chapter-tabs {
+      top: 56px;
+      left: 18px;
+      right: 18px;
+      justify-content: flex-start;
+    }
 
     .sync-visual video {
       position: absolute;
@@ -2075,7 +2084,7 @@
     @media (max-width: 1200px) {
       .app { padding: 12px 16px; }
       .topbar { grid-template-columns: auto 1fr; }
-      .sim-controls { grid-column: 1 / -1; justify-content: flex-start; }
+      .sim-controls { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
       .screen-home, .screen-config { gap: 14px; }
       .home-left { width: 216px; }
       .home-right { width: 356px; }
@@ -2440,10 +2449,10 @@
       ];
 
       const CHAPTERS = [
-        { id: 'ch-01', short: '01 贴盒接入', dur: '00:05', poster: 'assets/showcase/shot_03_box_flash_poster.webp', mp4: 'assets/showcase/shot_03_box_flash.mp4', desc: '外挂小盒子已贴附于机器人背部并完成无线技能写入' },
-        { id: 'ch-02', short: '02 吧台接咖啡', dur: '00:05', poster: 'assets/showcase/shot_04a_bar_pickup_poster.webp', mp4: 'assets/showcase/shot_04a_bar_pickup.mp4', desc: '按选定杯型与温度要求在吧台平稳托起托盘' },
-        { id: 'ch-03', short: '03 走廊端送', dur: '00:06', poster: 'assets/showcase/shot_04b_corridor_walk_poster.webp', mp4: 'assets/showcase/shot_04b_corridor_walk.mp4', desc: '防洒稳态穿过办公走廊前往公司门口会客区' },
-        { id: 'ch-04', short: '04 门口奉客', dur: '00:06', poster: 'assets/showcase/shot_04c_guest_serve_poster.webp', mp4: 'assets/showcase/shot_04c_guest_serve.mp4', desc: '将热咖啡轻放到客人桌面并礼貌退回待命位' }
+        { id: 'ch-01', short: '01 贴盒接入', dur: '00:05', secDur: 5, poster: 'assets/showcase/shot_03_box_flash_poster.webp', mp4: 'assets/showcase/shot_03_box_flash.mp4', desc: '外挂小盒子已贴附于机器人背部并完成无线技能写入' },
+        { id: 'ch-02', short: '02 吧台接咖啡', dur: '00:05', secDur: 5, poster: 'assets/showcase/shot_04a_bar_pickup_poster.webp', mp4: 'assets/showcase/shot_04a_bar_pickup.mp4', desc: '按选定杯型与温度要求在吧台平稳托起托盘' },
+        { id: 'ch-03', short: '03 走廊端送', dur: '00:06', secDur: 6, poster: 'assets/showcase/shot_04b_corridor_walk_poster.webp', mp4: 'assets/showcase/shot_04b_corridor_walk.mp4', desc: '防洒稳态穿过办公走廊前往公司门口会客区' },
+        { id: 'ch-04', short: '04 门口奉客', dur: '00:06', secDur: 6, poster: 'assets/showcase/shot_04c_guest_serve_poster.webp', mp4: 'assets/showcase/shot_04c_guest_serve.mp4', desc: '将热咖啡轻放到客人桌面并礼貌退回待命位' }
       ];
 
       const SHOWCASE_SHOTS = [
@@ -2451,6 +2460,7 @@
           id: 'shot-01', chip: '01 贴盒', act: '第 1 幕 · 背部贴盒待命',
           title: '贴盒即上线 · 无需改造机器人本体',
           desc: '掌心大小的外挂小盒子吸附在机器人背部，呼吸灯柔和待命，随时连接云端。',
+          sourceCam: 'CAM-01 · 门口实拍（UNIT 01）',
           mp4: 'assets/showcase/shot_01_box_standby.mp4',
           poster: 'assets/showcase/shot_01_box_standby_poster.webp',
           tone: 'ok'
@@ -2459,6 +2469,7 @@
           id: 'shot-02', chip: '02 待命', act: '第 2 幕 · 现场待命锁定',
           title: '细节未确认前，物理端严格锁定待命',
           desc: '左侧配置杯型、拉花、稳妥与温度；确认前现场机器人保持原地待命，绝不误触发。',
+          sourceCam: 'CAM-01 · 门口大厅实拍（UNIT 01）',
           mp4: 'assets/showcase/shot_02_lobby_standby.mp4',
           poster: 'assets/showcase/shot_02_lobby_standby_poster.webp',
           tone: 'accent'
@@ -2467,6 +2478,7 @@
           id: 'shot-03', chip: '03 刷入', act: '第 3 幕 · 技能写入激活',
           title: '云端 3H 异步训练 → 无线刷入小盒子',
           desc: '云端编译完成后自动无线写入背部小盒子，紫环亮起激活，支持次日离线准点执行。',
+          sourceCam: 'CAM-01 · 门口实拍（UNIT 01）',
           mp4: 'assets/showcase/shot_03_box_flash.mp4',
           poster: 'assets/showcase/shot_03_box_flash_poster.webp',
           tone: 'accent'
@@ -2475,6 +2487,7 @@
           id: 'shot-04a', chip: '04A 接杯', act: '第 4 幕 A · 吧台稳端接杯',
           title: '次日到点自动唤醒 · 吧台平稳起托',
           desc: '抵达约定服务时间窗口，小盒子自动唤醒机器人，双手稳健托起热拿铁托盘。',
+          sourceCam: 'CAM-01 · 吧台实拍（UNIT 01）',
           mp4: 'assets/showcase/shot_04a_bar_pickup.mp4',
           poster: 'assets/showcase/shot_04a_bar_pickup_poster.webp',
           tone: 'ok'
@@ -2483,6 +2496,7 @@
           id: 'shot-04b', chip: '04B 走廊', act: '第 4 幕 B · 走廊防洒端送',
           title: '防洒陀螺仪稳态穿过办公走廊',
           desc: '行进过程中双臂实时水平稳态控制，杯中拉花与热咖啡纹丝不动。',
+          sourceCam: 'CAM-01 · 走廊实拍（UNIT 01）',
           mp4: 'assets/showcase/shot_04b_corridor_walk.mp4',
           poster: 'assets/showcase/shot_04b_corridor_walk_poster.webp',
           tone: 'ok'
@@ -2491,6 +2505,7 @@
           id: 'shot-04c', chip: '04C 奉客', act: '第 4 幕 C · 门口优雅奉客',
           title: '轻柔落杯致意 · 退回待命完成闭环',
           desc: '将热拿铁稳放至客人桌面，礼貌收回空托盘并后退归位，整件事自主交付完成。',
+          sourceCam: 'CAM-01 · 门口会客实拍（UNIT 01）',
           mp4: 'assets/showcase/shot_04c_guest_serve.mp4',
           poster: 'assets/showcase/shot_04c_guest_serve_poster.webp',
           tone: 'ok'
@@ -2979,7 +2994,7 @@
 
       function setShowcaseMode(on) {
         state.showcaseMode = Boolean(on);
-        if (!state.showcaseMode) stopAutoWalkthrough();
+        if (!state.showcaseMode) stopAutoWalkthrough(true);
         render();
         if (typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(refreshStageRingBounds);
@@ -2988,11 +3003,8 @@
 
       function pinShowcaseShot(shotId) {
         if (!SHOWCASE_SHOTS.some((s) => s.id === shotId)) return;
-        stopAutoWalkthrough();
+        stopAutoWalkthrough(true);
         state.showcasePinnedShotId = shotId;
-        if (shotId === 'shot-04a') state.activeChapterId = 'ch-02';
-        else if (shotId === 'shot-04b') state.activeChapterId = 'ch-03';
-        else if (shotId === 'shot-04c') state.activeChapterId = 'ch-04';
         syncShowcasePane();
       }
 
@@ -3001,6 +3013,10 @@
         const task = getTask(robot.id);
         const sc = getSc(robot.scenarioId);
         const byId = (id) => SHOWCASE_SHOTS.find((s) => s.id === id) || SHOWCASE_SHOTS[0];
+        const isPrimaryUnit = robot.id === 'unit-01';
+        const formatCam = (s) => (isPrimaryUnit
+          ? s.sourceCam
+          : `参考画面：UNIT 01 门口（当前控制 ${robot.code} · ${robot.place}）`);
 
         if (state.showcasePinnedShotId) {
           const s = byId(state.showcasePinnedShotId);
@@ -3008,21 +3024,27 @@
             ...s,
             pinned: true,
             autoChain: false,
+            chapterId: null,
             badge: `${s.act}（手动预览）`,
-            cam: `CAM-${robot.num} · ${robot.place}实景`
+            cam: formatCam(s),
+            headerTitle: isPrimaryUnit
+              ? `现场实景 · UNIT 01 ← BOX-A01`
+              : `参考实拍（UNIT 01） · 当前控制 ${robot.code}`
           };
         }
 
         let shot = byId('shot-01');
         let badge = shot.act;
         let autoChain = false;
+        let chapterId = null;
 
         if (task && task.status === 'completed') {
           shot = byId('shot-04c');
           badge = `第 5 幕 · 已完成 ${fmtClock(task.completedAtMs || state.simNowMs)}`;
         } else if ((task && task.status === 'executing') || state.activeTab === 'live') {
           const chMap = { 'ch-01': 'shot-03', 'ch-02': 'shot-04a', 'ch-03': 'shot-04b', 'ch-04': 'shot-04c' };
-          shot = byId(chMap[state.activeChapterId] || 'shot-04b');
+          chapterId = state.activeChapterId;
+          shot = byId(chMap[chapterId] || 'shot-04b');
           autoChain = Boolean(task && task.status === 'executing');
           badge = autoChain
             ? `LIVE · ${fmtClock(state.simNowMs)} · ${shot.chip}`
@@ -3041,49 +3063,110 @@
           badge = `第 1 幕 · ${robot.boxId} 贴盒待命`;
         }
 
-        const noteSuffix = sc.id === 'coffee' ? '' : `（${sc.title}演示参考机位）`;
         return {
           ...shot,
           pinned: false,
           autoChain,
+          chapterId,
           badge,
-          cam: `CAM-${robot.num} · ${robot.place}${noteSuffix}`
+          cam: formatCam(shot),
+          headerTitle: isPrimaryUnit
+            ? `现场实景 · UNIT 01 ← BOX-A01`
+            : `参考实拍（UNIT 01） · 当前控制 ${robot.code}（${sc.title}）`
         };
       }
 
       let walkthroughTimers = [];
-      function stopAutoWalkthrough() {
+      let walkthroughSnapshot = null;
+
+      function cloneSessionSnapshot() {
+        return {
+          activeTab: state.activeTab,
+          selectedRobotId: state.selectedRobotId,
+          simNowMs: state.simNowMs,
+          robots: state.robots.map((r) => ({ ...r })),
+          drafts: { ...state.drafts },
+          stageFocus: JSON.parse(JSON.stringify(state.stageFocus)),
+          tasks: JSON.parse(JSON.stringify(state.tasks)),
+          uploadedMedia: { ...state.uploadedMedia },
+          activeChapterId: state.activeChapterId,
+          playerPlaying: state.playerPlaying
+        };
+      }
+
+      function restoreWalkthroughSnapshot() {
+        if (!walkthroughSnapshot) return;
+        Object.keys(state.timers).forEach(clearTimer);
+        const snap = walkthroughSnapshot;
+        walkthroughSnapshot = null;
+        state.activeTab = snap.activeTab;
+        state.selectedRobotId = snap.selectedRobotId;
+        state.simNowMs = snap.simNowMs;
+        state.robots = snap.robots;
+        state.drafts = snap.drafts;
+        state.stageFocus = snap.stageFocus;
+        state.tasks = snap.tasks;
+        state.uploadedMedia = snap.uploadedMedia;
+        state.activeChapterId = snap.activeChapterId;
+        state.playerPlaying = snap.playerPlaying;
+        // Resume any task that was mid-flashing cleanly
+        Object.values(state.tasks).forEach((t) => {
+          if (t && t.status === 'flashing') finishFlash(t);
+        });
+      }
+
+      function stopAutoWalkthrough(restoreSession) {
         walkthroughTimers.forEach((tid) => clearTimeout(tid));
         walkthroughTimers = [];
+        const wasRunning = state.showcaseAutoRunning;
         state.showcaseAutoRunning = false;
-        const btn = typeof document !== 'undefined' ? document.getElementById('btnAutoWalkthrough') : null;
-        if (btn) btn.textContent = '▶ 自动演练全程';
+        if (wasRunning && restoreSession && walkthroughSnapshot) {
+          restoreWalkthroughSnapshot();
+          render();
+        } else {
+          const btn = typeof document !== 'undefined' ? document.getElementById('btnAutoWalkthrough') : null;
+          if (btn) btn.textContent = '▶ 自动演练全程';
+        }
       }
 
       function toggleAutoWalkthrough() {
         if (state.showcaseAutoRunning) {
-          stopAutoWalkthrough();
-          showToast('已暂停自动演练，随时可手动点击操作');
+          stopAutoWalkthrough(true);
+          showToast('已停止自动演练并恢复原会话状态');
           return;
         }
-        stopAutoWalkthrough();
+        walkthroughTimers.forEach((tid) => clearTimeout(tid));
+        walkthroughTimers = [];
+        walkthroughSnapshot = cloneSessionSnapshot();
+        Object.keys(state.timers).forEach(clearTimer);
+
+        // Start clean isolated 5-act walkthrough without touching saved snapshot or revoking user media URLs
+        state.robots = INITIAL_ROBOTS.map((r) => ({ ...r }));
+        state.activeTab = 'home';
+        state.selectedRobotId = 'unit-01';
+        state.simNowMs = INITIAL_SIM_MS;
+        state.tasks = {};
+        state.stageFocus = {};
+        state.uploadedMedia = {};
+        state.activeChapterId = 'ch-02';
+        state.addModalOpen = false;
+        state.drafts = { 'unit-01': '明天 09:00-10:00 给门口客人端咖啡' };
         state.showcaseMode = true;
         state.showcasePinnedShotId = null;
-        resetAll();
-        state.showcaseMode = true;
         state.showcaseAutoRunning = true;
         render();
-        showToast('开始自动演练 5 幕完整闭环（随时可点停止）');
+        showToast('开始自动演练 5 幕完整闭环（结束后自动恢复原会话）');
 
         const steps = [
           [2600, () => { submitCommand(); }],
           [5600, () => { setParam('unit-01', 'q1', '陶瓷杯'); setParam('unit-01', 'q2', '标准拉花'); }],
           [8200, () => { confirmAndTrain('unit-01'); }],
           [11600, () => { advance3Hours(false); }],
-          [16000, () => { jumpToWindow(); state.activeChapterId = 'ch-02'; render(); }],
+          [16000, () => { jumpToWindow(); }],
           [21400, () => { state.activeChapterId = 'ch-03'; render(); }],
           [27600, () => { state.activeChapterId = 'ch-04'; render(); }],
-          [33800, () => { markDone('unit-01'); stopAutoWalkthrough(); showToast('5 幕全流程演练完成'); }]
+          [33800, () => { markDone('unit-01'); }],
+          [37200, () => { stopAutoWalkthrough(true); showToast('5 幕演练完成，已恢复你的原会话'); }]
         ];
         steps.forEach(([ms, fn]) => {
           walkthroughTimers.push(setTimeout(() => {
@@ -3267,13 +3350,25 @@
         render();
       }
 
+      function enterExecuting(t) {
+        const wasExec = t.status === 'executing';
+        t.status = 'executing';
+        t.missedWindow = false;
+        t.gate = null;
+        if (!wasExec && t.robotId === state.selectedRobotId) {
+          state.activeChapterId = 'ch-02';
+          state.playerSec = 0;
+          state.playerPlaying = true;
+        }
+      }
+
       function finishFlash(t) {
         clearTimer(t.robotId);
         t.flashProgress = 100;
         t.flashedAtMs = state.simNowMs;
         t.gate = null;
         if (state.simNowMs >= t.serviceStartMs && state.simNowMs < t.serviceEndMs) {
-          t.status = 'executing'; t.missedWindow = false;
+          enterExecuting(t);
         } else if (state.simNowMs >= t.serviceEndMs) {
           t.status = 'ready'; t.missedWindow = true; t.gate = '已刷入，但原定窗口已结束，未补执行';
         } else {
@@ -3313,7 +3408,7 @@
             }
           } else if (t.status === 'ready' && !t.missedWindow) {
             if (nowMs >= t.serviceStartMs && nowMs < t.serviceEndMs) {
-              t.status = 'executing'; t.gate = null;
+              enterExecuting(t);
             } else if (nowMs >= t.serviceEndMs) {
               t.status = 'completed'; t.completedAtMs = t.serviceEndMs; t.gate = null;
             }
@@ -3398,7 +3493,8 @@
         state.tasks = {};
         state.stageFocus = {};
         state.showcasePinnedShotId = null;
-        stopAutoWalkthrough();
+        walkthroughSnapshot = null;
+        stopAutoWalkthrough(false);
         state.uploadedMedia = {};
         state.activeChapterId = 'ch-03';
         state.addModalOpen = false;
@@ -3661,7 +3757,7 @@
         const poster = document.getElementById('showcasePoster');
         const video = document.getElementById('showcaseVideo');
 
-        if (headerTitle) headerTitle.textContent = `现场实景 · ${robot.code} ← ${robot.boxId}`;
+        if (headerTitle) headerTitle.textContent = shot.headerTitle;
         if (dot) dot.classList.toggle('is-accent', shot.tone === 'accent');
         if (badge) badge.textContent = shot.badge;
         if (cam) cam.textContent = shot.cam;
@@ -3680,6 +3776,7 @@
         if (video) {
           const shouldLoop = !shot.autoChain;
           video.loop = shouldLoop;
+          video.dataset.chapterId = shot.chapterId || '';
           if (video.dataset.shotId !== shot.id) {
             video.dataset.shotId = shot.id;
             if (poster) poster.src = shot.poster;
@@ -3691,9 +3788,10 @@
             video.onended = () => {
               if (!state.showcaseMode || state.showcasePinnedShotId) return;
               const t = getTask(state.selectedRobotId);
-              if (t && t.status === 'executing') {
-                if (state.activeChapterId === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
-                else if (state.activeChapterId === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
+              const playedCh = video.dataset.chapterId;
+              if (t && t.status === 'executing' && playedCh && playedCh === state.activeChapterId) {
+                if (playedCh === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
+                else if (playedCh === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
                 else { video.currentTime = 0; video.play().catch(() => {}); }
               }
             };
@@ -3880,19 +3978,19 @@
             <button type="button" class="video-thumb" data-open-chapter="ch-02">
               <img src="${CHAPTERS[1].poster}" alt="接取咖啡" loading="lazy" />
               <span class="play-circle">${ICONS.play}</span>
-              <span class="thumb-cap">02 吧台接咖啡</span>
-              <span class="dur-badge">00:12</span>
+              <span class="thumb-cap">${esc(CHAPTERS[1].short)}</span>
+              <span class="dur-badge">${esc(CHAPTERS[1].dur)}</span>
             </button>
             <div class="video-collage__row">
               <button type="button" class="video-thumb" data-open-chapter="ch-04">
                 <img src="${CHAPTERS[3].poster}" alt="门口奉客" loading="lazy" />
                 <span class="play-circle" style="width:28px;height:28px;">${ICONS.play}</span>
-                <span class="dur-badge">00:08</span>
+                <span class="dur-badge">${esc(CHAPTERS[3].dur)}</span>
               </button>
               <button type="button" class="video-thumb" data-open-chapter="ch-03">
                 <img src="${CHAPTERS[2].poster}" alt="走廊端送" loading="lazy" />
                 <span class="play-circle" style="width:28px;height:28px;">${ICONS.play}</span>
-                <span class="dur-badge">00:16</span>
+                <span class="dur-badge">${esc(CHAPTERS[2].dur)}</span>
               </button>
             </div>
           </div>
@@ -4079,17 +4177,20 @@
           ? `${fmtWindow(task.serviceStartMs, task.serviceEndMs, state.simNowMs)} · ${sc.questions.map((q) => task.params[q.key]).join(' · ')}`
           : sc.questions.map((q) => q.opts[0]).join(' · ');
 
-        const pct = Math.min(100, (state.playerSec / state.playerDur) * 100);
-        const secStr = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / 01:36`;
+        const isImageUpload = Boolean(media && media.type === 'image');
+        const chapDur = chapter.secDur || 6;
+        const clampedSec = Math.min(chapDur, state.playerSec % (chapDur + 1));
+        const pct = isImageUpload ? Math.min(100, (clampedSec / chapDur) * 100) : 0;
+        const secStr = `${pad2(Math.floor(clampedSec / 60))}:${pad2(Math.floor(clampedSec % 60))} / ${chapter.dur}`;
 
-        const posterSrc = media && media.type === 'image' ? media.url : chapter.poster;
+        const posterSrc = isImageUpload ? media.url : chapter.poster;
         const videoSrc = media && media.type === 'video' ? media.url : chapter.mp4;
 
         const autoChainLive = Boolean(isExec && !media);
         el.innerHTML = `
           <div class="cinema-box">
             <img class="cinema-media cinema-media--still ${state.playerPlaying ? '' : 'is-paused'}" src="${posterSrc}" alt="${esc(chapter.short)}" />
-            <video id="liveVideo" class="cinema-video" src="${videoSrc}" autoplay muted ${autoChainLive ? '' : 'loop'} playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>
+            ${isImageUpload ? '' : `<video id="liveVideo" class="cinema-video" data-chapter-id="${chapter.id}" src="${videoSrc}" ${state.playerPlaying ? 'autoplay' : ''} muted ${autoChainLive ? '' : 'loop'} playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>`}
             <div class="cinema-scrim"></div>
 
             <div class="live-badge ${badgeCls}">
@@ -4141,6 +4242,30 @@
             </div>
           </div>
         `;
+
+        const lv = document.getElementById('liveVideo');
+        if (lv) {
+          const syncLiveProgress = () => {
+            const dur = Number.isFinite(lv.duration) && lv.duration > 0 ? lv.duration : chapDur;
+            const cur = Number.isFinite(lv.currentTime) ? lv.currentTime : 0;
+            const tc = document.getElementById('timeCode');
+            const fill = document.querySelector('#scrubTrack .scrub-fill');
+            if (tc) tc.textContent = `${pad2(Math.floor(cur / 60))}:${pad2(Math.floor(cur % 60))} / ${pad2(Math.floor(dur / 60))}:${pad2(Math.round(dur % 60))}`;
+            if (fill) fill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+          };
+          lv.onloadedmetadata = syncLiveProgress;
+          lv.ontimeupdate = syncLiveProgress;
+          lv.onended = () => {
+            const t = getTask(state.selectedRobotId);
+            const playedCh = lv.dataset.chapterId;
+            if (t && t.status === 'executing' && !state.uploadedMedia[t.robotId] && playedCh === state.activeChapterId) {
+              if (playedCh === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
+              else if (playedCh === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
+              else { lv.currentTime = 0; lv.play().catch(() => {}); }
+            }
+          };
+          if (!state.playerPlaying && typeof lv.pause === 'function') lv.pause();
+        }
       }
 
       function renderDevices() {
@@ -4188,6 +4313,30 @@
             }).join('')}
           </div>
         `;
+
+        const lv = document.getElementById('liveVideo');
+        if (lv) {
+          const syncLiveProgress = () => {
+            const dur = Number.isFinite(lv.duration) && lv.duration > 0 ? lv.duration : chapDur;
+            const cur = Number.isFinite(lv.currentTime) ? lv.currentTime : 0;
+            const tc = document.getElementById('timeCode');
+            const fill = document.querySelector('#scrubTrack .scrub-fill');
+            if (tc) tc.textContent = `${pad2(Math.floor(cur / 60))}:${pad2(Math.floor(cur % 60))} / ${pad2(Math.floor(dur / 60))}:${pad2(Math.round(dur % 60))}`;
+            if (fill) fill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+          };
+          lv.onloadedmetadata = syncLiveProgress;
+          lv.ontimeupdate = syncLiveProgress;
+          lv.onended = () => {
+            const t = getTask(state.selectedRobotId);
+            const playedCh = lv.dataset.chapterId;
+            if (t && t.status === 'executing' && !state.uploadedMedia[t.robotId] && playedCh === state.activeChapterId) {
+              if (playedCh === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
+              else if (playedCh === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
+              else { lv.currentTime = 0; lv.play().catch(() => {}); }
+            }
+          };
+          if (!state.playerPlaying && typeof lv.pause === 'function') lv.pause();
+        }
       }
 
       function renderFlowBar() {
@@ -4238,20 +4387,7 @@
         if (state.activeTab === 'home') renderHome(isTypingHome);
         else if (state.activeTab === 'config') renderConfig();
         else if (state.activeTab === 'sync') renderSync();
-        else if (state.activeTab === 'live') {
-          renderLive();
-          const lv = document.getElementById('liveVideo');
-          if (lv) {
-            lv.onended = () => {
-              const t = getTask(state.selectedRobotId);
-              if (t && t.status === 'executing' && !state.uploadedMedia[t.robotId]) {
-                if (state.activeChapterId === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
-                else if (state.activeChapterId === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
-                else { lv.currentTime = 0; lv.play().catch(() => {}); }
-              }
-            };
-          }
-        }
+        else if (state.activeTab === 'live') renderLive();
         else if (state.activeTab === 'devices') renderDevices();
         syncRobotStage();
         syncShowcasePane();
@@ -4265,7 +4401,7 @@
         document.addEventListener('click', (e) => {
           const btnEl = e.target.closest('button');
           if (btnEl && btnEl.id !== 'btnAutoWalkthrough' && state.showcaseAutoRunning) {
-            stopAutoWalkthrough();
+            stopAutoWalkthrough(true);
           }
 
           const fillBtn = e.target.closest('button[data-fill-prompt]');
@@ -4299,7 +4435,7 @@
 
           const chBtn = e.target.closest('button[data-chapter]');
           if (chBtn) {
-            stopAutoWalkthrough();
+            stopAutoWalkthrough(true);
             state.showcasePinnedShotId = null;
             state.activeChapterId = chBtn.dataset.chapter;
             render();
@@ -4342,10 +4478,14 @@
           else if (id === 'btnTogglePlay') {
             state.playerPlaying = !state.playerPlaying;
             const v = document.getElementById('liveVideo');
-            if (v && v.classList.contains('is-ready')) {
-              if (state.playerPlaying) v.play(); else v.pause();
+            if (v) {
+              if (state.playerPlaying && typeof v.play === 'function') v.play().catch(() => {});
+              else if (!state.playerPlaying && typeof v.pause === 'function') v.pause();
             }
-            renderLive();
+            const still = document.querySelector('#screen-live .cinema-media--still');
+            if (still) still.classList.toggle('is-paused', !state.playerPlaying);
+            const ctl = document.getElementById('btnTogglePlay');
+            if (ctl) ctl.innerHTML = state.playerPlaying ? ICONS.pause : ICONS.play;
           } else if (id === 'btnOpenAddBox') {
             state.addModalOpen = true;
             const nextNum = pad2(state.robots.length + 1);
@@ -4422,12 +4562,14 @@
             const logEl = document.querySelector('#syncLiveLog span:first-child');
             if (logEl) logEl.textContent = getTrainLogs(curRobot, getSc(curRobot.scenarioId))[state.trainTick % 4];
           }
-          if (state.activeTab === 'live' && state.playerPlaying) {
-            state.playerSec = (state.playerSec + 1) % state.playerDur;
+          if (state.activeTab === 'live' && state.playerPlaying && !document.getElementById('liveVideo')) {
+            const ch = CHAPTERS.find((c) => c.id === state.activeChapterId) || CHAPTERS[2];
+            const d = ch.secDur || 6;
+            state.playerSec = (state.playerSec + 1) % (d + 1);
             const tc = document.getElementById('timeCode');
             const fill = document.querySelector('#scrubTrack .scrub-fill');
-            if (tc) tc.textContent = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / 01:36`;
-            if (fill) fill.style.width = `${(state.playerSec / state.playerDur) * 100}%`;
+            if (tc) tc.textContent = `${pad2(Math.floor(state.playerSec / 60))}:${pad2(state.playerSec % 60)} / ${ch.dur}`;
+            if (fill) fill.style.width = `${(state.playerSec / d) * 100}%`;
           }
         }, 1400);
 

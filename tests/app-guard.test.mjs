@@ -495,12 +495,51 @@ function loadApp(extraDoc) {
   api.markDone('unit-01');
   assert.equal(api.resolveShowcaseShot().id, 'shot-04c', 'Act 5 completed stays on serve conclusion');
 
-  // Pinning a shot manually overrides live shot, and switching tab clears pin cleanly
-  api.pinShowcaseShot('shot-02');
-  assert.equal(api.resolveShowcaseShot().id, 'shot-02');
+  // Pinning a shot manually overrides live shot WITHOUT mutating activeChapterId, and switching tab clears pin cleanly
+  api.state.activeChapterId = 'ch-02';
+  api.pinShowcaseShot('shot-04b');
+  assert.equal(api.resolveShowcaseShot().id, 'shot-04b');
   assert.equal(api.resolveShowcaseShot().pinned, true);
+  assert.equal(api.state.activeChapterId, 'ch-02', 'pinning right showcase shot must NOT mutate left activeChapterId');
   api.setTab('home');
   assert.equal(api.resolveShowcaseShot().pinned, false);
+
+  // Non-UNIT-01 robots must NEVER label UNIT 01's footage as CAM-02 茶水间实景
+  api.selectRobot('unit-02');
+  api.pinShowcaseShot('shot-04c');
+  const u2Shot = api.resolveShowcaseShot();
+  assert.equal(u2Shot.cam.includes('CAM-02'), false, 'UNIT 01 footage must not be mislabeled as CAM-02');
+  assert.ok(u2Shot.cam.includes('参考画面：UNIT 01'), 'must explicitly label reference footage source');
+
+  // Auto-walkthrough MUST preserve & restore user session (custom BOX-A05, tasks, uploadedMedia) on stop!
+  api.resetAll();
+  api.attachNewBox('二楼洽谈室', 'BOX-A05');
+  api.submitCommand();
+  api.state.uploadedMedia['unit-05'] = { url: 'blob:user-photo', type: 'image', name: 'real.jpg' };
+  api.toggleAutoWalkthrough();
+  assert.equal(api.state.showcaseAutoRunning, true);
+  assert.equal(api.state.robots.length, 4, 'isolated walkthrough runs on standard 4 units');
+  api.toggleAutoWalkthrough(); // stop & restore
+  assert.equal(api.state.showcaseAutoRunning, false);
+  assert.equal(api.state.robots.length, 5, 'stopping walkthrough must restore custom unit-05');
+  assert.equal(api.state.uploadedMedia['unit-05']?.url, 'blob:user-photo', 'stopping walkthrough must preserve uploadedMedia');
+  assert.ok(api.getTask('unit-05'), 'stopping walkthrough must restore unit-05 task');
+
+  // Advancing into executing window via +3H (not only jumpToWindow) MUST initialize activeChapterId to ch-02!
+  api.resetAll();
+  api.updateDraft('unit-01', '明天下午 14:00-15:00 给门口 VIP 客人端玻璃杯冰饮', true, { forcePreset: true });
+  api.submitCommand();
+  api.confirmAndTrain('unit-01');
+  api.advance3Hours(true); // 17:00
+  api.state.activeChapterId = 'ch-03';
+  for (let i = 0; i < 7; i++) api.advance3Hours(true); // +21h -> next day 14:00
+  assert.equal(api.getTask('unit-01').status, 'executing');
+  assert.equal(api.state.activeChapterId, 'ch-02', 'entering executing via +3H must start at ch-02 bar pickup');
+
+  // Guard against stale hardcoded durations in config thumbnails or live player, and image upload occlusion
+  assert.equal(html.includes('01:36'), false, 'live player must not hardcode stale 01:36 duration');
+  assert.equal(html.includes('<span class="dur-badge">00:12</span>'), false, 'config thumbnails must read dynamic CHAPTERS durations');
+  assert.ok(html.includes("${isImageUpload ? '' : `<video id=\"liveVideo\""), 'uploaded replacement image must not be occluded by a <video> element');
 }
 
 console.log('ALL 13 V3 END-TO-END, STAGE & SHOWCASE VIDEO GUARD TESTS PASSED');
