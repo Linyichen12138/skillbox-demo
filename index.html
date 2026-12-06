@@ -3008,20 +3008,38 @@
         syncShowcasePane();
       }
 
+      function isExactLatteFootage(robot, task) {
+        if (!robot || robot.id !== 'unit-01') return false;
+        if (!task) return true;
+        return task.params.q1 === '陶瓷杯' && task.params.q2 === '标准拉花' && task.params.q4 !== '冰饮';
+      }
+
       function resolveShowcaseShot() {
         const robot = getRobot(state.selectedRobotId);
         const task = getTask(robot.id);
         const sc = getSc(robot.scenarioId);
         const byId = (id) => SHOWCASE_SHOTS.find((s) => s.id === id) || SHOWCASE_SHOTS[0];
         const isPrimaryUnit = robot.id === 'unit-01';
-        const formatCam = (s) => (isPrimaryUnit
-          ? s.sourceCam
-          : `参考画面：UNIT 01 门口（当前控制 ${robot.code} · ${robot.place}）`);
+        const exactLatte = isExactLatteFootage(robot, task);
+        const formatCam = (s) => {
+          if (!isPrimaryUnit) return `参考画面：UNIT 01 门口（当前控制 ${robot.code} · ${robot.place}）`;
+          if (!exactLatte && (s.id === 'shot-04a' || s.id === 'shot-04b' || s.id === 'shot-04c')) {
+            return `${s.sourceCam} · 陶瓷杯热拿铁示例`;
+          }
+          return s.sourceCam;
+        };
+        const formatDesc = (s) => {
+          if (isPrimaryUnit && !exactLatte && (s.id === 'shot-04a' || s.id === 'shot-04b' || s.id === 'shot-04c')) {
+            return `当前任务为「${task.params.q1} · ${task.params.q4}」，右侧以白陶瓷杯热拿铁实拍片段演示完整端送动作闭环。`;
+          }
+          return s.desc;
+        };
 
         if (state.showcasePinnedShotId) {
           const s = byId(state.showcasePinnedShotId);
           return {
             ...s,
+            desc: formatDesc(s),
             pinned: true,
             autoChain: false,
             chapterId: null,
@@ -3047,7 +3065,7 @@
           shot = byId(chMap[chapterId] || 'shot-04b');
           autoChain = Boolean(task && task.status === 'executing');
           badge = autoChain
-            ? `LIVE · ${fmtClock(state.simNowMs)} · ${shot.chip}`
+            ? `LIVE · ${fmtClock(state.simNowMs)} · ${shot.chip}${exactLatte ? '' : '（热拿铁示例）'}`
             : `动作预览 · ${shot.chip}`;
         } else if ((task && (task.status === 'preparing' || task.status === 'flashing' || task.status === 'ready')) || state.activeTab === 'sync') {
           shot = byId('shot-03');
@@ -3065,6 +3083,7 @@
 
         return {
           ...shot,
+          desc: formatDesc(shot),
           pinned: false,
           autoChain,
           chapterId,
@@ -3774,8 +3793,9 @@
         }
 
         if (video) {
-          const shouldLoop = !shot.autoChain;
-          video.loop = shouldLoop;
+          // When left 04 Live screen is active, left player owns chapter pacing & pause; right pane only follows
+          const rightOwnsChain = Boolean(shot.autoChain && state.activeTab !== 'live');
+          video.loop = !rightOwnsChain;
           video.dataset.chapterId = shot.chapterId || '';
           if (video.dataset.shotId !== shot.id) {
             video.dataset.shotId = shot.id;
@@ -3786,7 +3806,7 @@
               if (typeof video.play === 'function') video.play().catch(() => {});
             };
             video.onended = () => {
-              if (!state.showcaseMode || state.showcasePinnedShotId) return;
+              if (!state.showcaseMode || state.showcasePinnedShotId || state.activeTab === 'live') return;
               const t = getTask(state.selectedRobotId);
               const playedCh = video.dataset.chapterId;
               if (t && t.status === 'executing' && playedCh && playedCh === state.activeChapterId) {
@@ -4166,12 +4186,16 @@
         const isExec = Boolean(task && task.status === 'executing');
         const isDone = Boolean(task && task.status === 'completed');
         const isCoffeeDemo = sc.id === 'coffee';
+        const exactLatte = isExactLatteFootage(robot, task);
+        const footageNote = media
+          ? ''
+          : (!isCoffeeDemo ? '（动作演示参考画面）' : (!exactLatte ? '（陶瓷杯热拿铁实拍示例）' : ''));
         const badgeCls = isDone ? 'is-done' : isExec ? '' : 'is-preview';
         const badgeText = isDone
           ? `已完成 · ${sc.title} · ${fmtClock(task.completedAtMs || state.simNowMs)}`
           : isExec
-            ? `LIVE · ${fmtClock(state.simNowMs)} · ${robot.code} ← ${robot.boxId}${isCoffeeDemo ? '' : '（动作演示参考画面）'}`
-            : `动作预览 · ${isCoffeeDemo ? chapter.short : `${sc.title}（示例参考画面）`}（尚未到执行窗口）`;
+            ? `LIVE · ${fmtClock(state.simNowMs)} · ${robot.code} ← ${robot.boxId}${footageNote}`
+            : `动作预览 · ${isCoffeeDemo ? chapter.short : `${sc.title}（示例参考画面）`}${!exactLatte && isCoffeeDemo && !media ? '（陶瓷杯热拿铁示例）' : ''}（尚未到执行窗口）`;
 
         const specText = task
           ? `${fmtWindow(task.serviceStartMs, task.serviceEndMs, state.simNowMs)} · ${sc.questions.map((q) => task.params[q.key]).join(' · ')}`
@@ -4313,30 +4337,6 @@
             }).join('')}
           </div>
         `;
-
-        const lv = document.getElementById('liveVideo');
-        if (lv) {
-          const syncLiveProgress = () => {
-            const dur = Number.isFinite(lv.duration) && lv.duration > 0 ? lv.duration : chapDur;
-            const cur = Number.isFinite(lv.currentTime) ? lv.currentTime : 0;
-            const tc = document.getElementById('timeCode');
-            const fill = document.querySelector('#scrubTrack .scrub-fill');
-            if (tc) tc.textContent = `${pad2(Math.floor(cur / 60))}:${pad2(Math.floor(cur % 60))} / ${pad2(Math.floor(dur / 60))}:${pad2(Math.round(dur % 60))}`;
-            if (fill) fill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-          };
-          lv.onloadedmetadata = syncLiveProgress;
-          lv.ontimeupdate = syncLiveProgress;
-          lv.onended = () => {
-            const t = getTask(state.selectedRobotId);
-            const playedCh = lv.dataset.chapterId;
-            if (t && t.status === 'executing' && !state.uploadedMedia[t.robotId] && playedCh === state.activeChapterId) {
-              if (playedCh === 'ch-02') { state.activeChapterId = 'ch-03'; render(); }
-              else if (playedCh === 'ch-03') { state.activeChapterId = 'ch-04'; render(); }
-              else { lv.currentTime = 0; lv.play().catch(() => {}); }
-            }
-          };
-          if (!state.playerPlaying && typeof lv.pause === 'function') lv.pause();
-        }
       }
 
       function renderFlowBar() {
@@ -4402,6 +4402,8 @@
           const btnEl = e.target.closest('button');
           if (btnEl && btnEl.id !== 'btnAutoWalkthrough' && state.showcaseAutoRunning) {
             stopAutoWalkthrough(true);
+            showToast('已停止自动演练并恢复原会话');
+            return;
           }
 
           const fillBtn = e.target.closest('button[data-fill-prompt]');
@@ -4499,8 +4501,11 @@
             attachNewBox(document.getElementById('newRobotPlace')?.value, document.getElementById('newRobotBox')?.value);
           } else if (id === 'btnNewTaskAfterDone') {
             const rid = state.selectedRobotId;
+            const curT = getTask(rid);
+            if (!curT || curT.status !== 'completed') return;
             delete state.tasks[rid];
             delete state.stageFocus[rid];
+            state.showcasePinnedShotId = null;
             state.drafts[rid] = getRobot(rid).preset;
             state.activeTab = 'home';
             render();

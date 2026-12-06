@@ -536,6 +536,10 @@ function loadApp(extraDoc) {
   assert.equal(api.getTask('unit-01').status, 'executing');
   assert.equal(api.state.activeChapterId, 'ch-02', 'entering executing via +3H must start at ch-02 bar pickup');
 
+  // Non-ceramic-hot-latte UNIT 01 tasks must explicitly mark fixed footage as ceramic hot latte sample
+  assert.ok(api.resolveShowcaseShot().cam.includes('陶瓷杯热拿铁示例'), 'glass iced coffee must mark fixed ceramic hot latte footage as sample');
+  assert.ok(api.resolveShowcaseShot().badge.includes('热拿铁示例'), 'glass iced badge must note sample footage');
+
   // Guard against stale hardcoded durations in config thumbnails or live player, and image upload occlusion
   assert.equal(html.includes('01:36'), false, 'live player must not hardcode stale 01:36 duration');
   assert.equal(html.includes('<span class="dur-badge">00:12</span>'), false, 'config thumbnails must read dynamic CHAPTERS durations');
