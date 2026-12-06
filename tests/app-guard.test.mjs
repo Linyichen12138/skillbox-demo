@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const rootDir = fileURLToPath(new URL('..', import.meta.url));
+const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.ok(scripts.length >= 1, 'index.html must contain inline script');
 
-function loadApp() {
+function loadApp(extraDoc) {
   const timers = new Map();
   let nextId = 1;
   const fakeWindow = { matchMedia: () => ({ matches: false }) };
-  const fakeDoc = {
+  const fakeDoc = extraDoc || {
     addEventListener: () => {},
     getElementById: () => null,
     querySelectorAll: () => [],
@@ -22,9 +25,11 @@ function loadApp() {
     document: fakeDoc,
     setInterval: (fn, ms) => { const id = nextId++; timers.set(id, { fn, ms }); return id; },
     clearInterval: (id) => { timers.delete(id); },
+    setTimeout: (fn) => { const id = nextId++; timers.set(id, { fn, ms: 9999 }); return id; },
+    clearTimeout: (id) => { timers.delete(id); },
     requestAnimationFrame: () => 0,
     performance: { now: () => 0 },
-    console, Date, Math, Object, Array, String, Number, Boolean,
+    console, Date, Math, Object, Array, String, Number, Boolean, Set, Map,
     URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} }
   };
 
@@ -88,18 +93,21 @@ function loadApp() {
   assert.notEqual(api.state.activeTab, 'live');
 }
 
-// 3. Reopening a ready task forces re-confirmation & re-flash
+// 3. Reopening a ready task forces re-confirmation & re-flash while preserving params
 {
   const { api } = loadApp();
   api.selectRobot('unit-01');
   api.submitCommand();
+  api.setParam('unit-01', 'q1', '外带纸杯');
   api.confirmAndTrain('unit-01');
   api.advance3Hours(true);
   assert.equal(api.getTask('unit-01').status, 'ready');
   api.reopenForReedit('unit-01');
   assert.equal(api.getTask('unit-01').status, 'clarifying');
   assert.equal(api.getTask('unit-01').flashProgress, 0);
+  assert.equal(api.getTask('unit-01').params.q1, '外带纸杯');
   assert.equal(api.state.activeTab, 'config');
+  assert.equal(api.resolveStageView('unit-01').phase, '待确认');
 }
 
 // 4. Multi-robot concurrent flashing completes independently & clears timers
@@ -115,7 +123,7 @@ function loadApp() {
   assert.equal(flashTimerCount(), 0);
 }
 
-// 5. Devices module: attaching a new dorsal SkillBox adds unit-05 and selects it cleanly
+// 5. Devices module: attaching a new dorsal SkillBox adds unit-05 with fallback avatar (never unit-01's avatar)
 {
   const { api } = loadApp();
   assert.equal(api.state.robots.length, 4);
@@ -124,6 +132,11 @@ function loadApp() {
   assert.equal(api.state.selectedRobotId, 'unit-05');
   assert.equal(api.getRobot('unit-05').boxId, 'BOX-A05');
   assert.equal(api.state.activeTab, 'home');
+  assert.equal(api.getRobotAvatar('unit-05'), 'assets/robot-bust.jpg');
+  assert.notEqual(api.getRobotAvatar('unit-05'), api.getRobotAvatar('unit-01'));
+  const v5 = api.resolveStageView('unit-05');
+  assert.equal(v5.src, 'assets/robot-bust.jpg');
+  assert.equal(v5.phase, '待命');
 }
 
 // 6. Custom time window parsing & 3h feasibility check
@@ -138,13 +151,285 @@ function loadApp() {
   assert.equal(api.getTask('unit-01').status, 'executing');
 }
 
-// 7. Regression guards:
-//    (a) <body> must NEVER carry data-tab (prevents closest('[data-tab]') from hijacking every click)
-//    (b) .opt-btn:hover must exclude .is-active so hovering a freshly clicked active pill never overrides its active fill
+// 7. Regression guards: body data-tab, hover specificity & responsive inactive screen display
 {
-  assert.equal(/<body[^>]*\bdata-tab=/.test(html), false, '<body> must use data-active-screen, never data-tab, or closest("[data-tab]") will swallow all clicks');
-  assert.equal(/closest\(['"]\[data-tab\]['"]\)/.test(html), false, 'use button[data-tab] in click delegation instead of bare [data-tab]');
-  assert.equal(/\.opt-btn:hover:not\(:disabled\)\s*\{/.test(html), false, '.opt-btn:hover must also exclude :not(.is-active) so specificity never overrides .is-active');
+  assert.equal(/<body[^>]*\bdata-tab=/.test(html), false, '<body> must use data-active-screen, never data-tab');
+  assert.equal(/closest\(['"]\[data-tab\]['"]\)/.test(html), false, 'use button[data-tab] in click delegation');
+  assert.equal(/\.opt-btn:hover:not\(:disabled\)\s*\{/.test(html), false, '.opt-btn:hover must exclude :not(.is-active)');
+  assert.equal(/\.screen-home,\s*\.screen-config\s*\{\s*display:/m.test(html), false, 'responsive media queries must scope display overrides to .screen-home.is-active, .screen-config.is-active so inactive screens stay display:none');
 }
 
-console.log('ALL 7 COMPLETE END-TO-END SKILLBOX GUARD TESTS PASSED');
+// 8. Asset manifest, size budget (<= 700 KiB), 84 full combinations & 18-image reachability
+{
+  const { api } = loadApp();
+  const stageFiles = new Set();
+  let totalBytes = 0;
+
+  for (const [rid, m] of Object.entries(api.ROBOT_MEDIA)) {
+    for (const rel of [m.avatar, m.idle, ...Object.values(m.props)]) {
+      const full = path.join(rootDir, rel);
+      assert.ok(fs.existsSync(full), `missing stage asset for ${rid}: ${rel}`);
+      if (!stageFiles.has(rel)) {
+        stageFiles.add(rel);
+        totalBytes += fs.statSync(full).size;
+      }
+    }
+  }
+  assert.equal(stageFiles.size, 22, 'must ship exactly 18 stage images + 4 dedicated avatars');
+  assert.ok(totalBytes <= 700 * 1024, `stage assets total ${totalBytes} bytes exceeds 700 KiB budget`);
+
+  // Enumerate all 84 full parameter combinations across the 4 robots
+  let comboCount = 0;
+  const seenImages = new Set();
+  for (const r of api.state.robots) {
+    const idleView = api.resolveStageView(r.id);
+    assert.ok(idleView.src && fs.existsSync(path.join(rootDir, idleView.src)));
+    seenImages.add(idleView.src);
+
+    const sc = api.SCENARIOS[r.scenarioId];
+    const [q1, q2, q3, q4] = sc.questions;
+    for (const o1 of q1.opts) {
+      for (const o2 of q2.opts) {
+        for (const o3 of q3.opts) {
+          for (const o4 of q4.opts) {
+            comboCount += 1;
+            api.selectRobot(r.id);
+            api.setParam(r.id, 'q1', o1);
+            api.setParam(r.id, 'q2', o2);
+            api.setParam(r.id, 'q3', o3);
+            api.setParam(r.id, 'q4', o4);
+            const v = api.resolveStageView(r.id);
+            assert.ok(v.src && fs.existsSync(path.join(rootDir, v.src)), `invalid src for ${r.id}`);
+            assert.ok(v.phase.length > 0 && v.detail.length > 0, `empty caption for ${r.id}`);
+            assert.ok(Array.isArray(v.fx), 'fx must be an array');
+            seenImages.add(v.src);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(comboCount, 84, 'must cover all 84 combinations across 4 scenarios');
+
+  // Verify explicit entity-focus reaches all remaining prop images (all 18 main images)
+  api.resetAll();
+  const explicitTouches = [
+    ['unit-01', 'q1', '陶瓷杯'], ['unit-01', 'q2', '标准拉花'],
+    ['unit-01', 'q2', '无拉花'], ['unit-01', 'q1', '外带纸杯'], ['unit-01', 'q1', '玻璃杯'],
+    ['unit-02', 'q1', '吧台杯具'], ['unit-02', 'q1', '全区台面'],
+    ['unit-02', 'q2', '桶装水'], ['unit-02', 'q2', '瓶装矿泉水'],
+    ['unit-03', 'q1', '矿泉水'], ['unit-03', 'q1', '热茶与水'],
+    ['unit-03', 'q2', '6 份'], ['unit-03', 'q2', '10 份'],
+    ['unit-04', 'q1', '简体中文'], ['unit-04', 'q1', '中英双语'],
+    ['unit-04', 'q4', '小盒子方案'], ['unit-04', 'q4', '全系产品']
+  ];
+  for (const [rid, k, val] of explicitTouches) {
+    api.setParam(rid, k, val);
+    seenImages.add(api.resolveStageView(rid).src);
+  }
+  assert.equal(seenImages.size, 18, `all 18 stage images must be reachable, got ${seenImages.size}`);
+}
+
+// 9. Conflict & click-order priority across all 4 robots
+{
+  const { api } = loadApp();
+
+  // UNIT 01: paper cup -> no latte -> iced stays paper_cup + iced; back to ceramic remembers no latte
+  api.setParam('unit-01', 'q1', '外带纸杯');
+  api.setParam('unit-01', 'q2', '无拉花');
+  api.setParam('unit-01', 'q4', '冰饮');
+  let v = api.resolveStageView('unit-01');
+  assert.equal(v.imageKey, 'unit-01:paper_cup');
+  assert.ok(v.fx.includes('iced'));
+
+  api.setParam('unit-01', 'q1', '陶瓷杯');
+  v = api.resolveStageView('unit-01');
+  assert.equal(v.imageKey, 'unit-01:ceramic_black');
+
+  // Glass + 65℃ hot: uses warm-pill (never steam-hot) and explicit schematic note
+  api.setParam('unit-01', 'q1', '玻璃杯');
+  api.setParam('unit-01', 'q4', '65℃ 热');
+  v = api.resolveStageView('unit-01');
+  assert.equal(v.imageKey, 'unit-01:glass_iced');
+  assert.ok(v.fx.includes('warm-pill'));
+  assert.equal(v.fx.includes('steam-hot'), false);
+  assert.ok(v.detail.includes('玻璃杯示意'));
+
+  // UNIT 02: barrel water -> full desk clean -> quiet pace keeps desk_clean + steady, retains barrel water param
+  api.setParam('unit-02', 'q2', '桶装水');
+  api.setParam('unit-02', 'q1', '全区台面');
+  api.setParam('unit-02', 'q3', '静音轻放');
+  v = api.resolveStageView('unit-02');
+  assert.equal(v.imageKey, 'unit-02:desk_clean');
+  assert.ok(v.fx.includes('steady'));
+  assert.equal(api.getTask('unit-02').params.q2, '桶装水');
+  api.setParam('unit-02', 'q2', '桶装水');
+  assert.equal(api.resolveStageView('unit-02').imageKey, 'unit-02:barrel_water');
+
+  // UNIT 03: tea_water <-> 10 docs both directions preserve both params
+  api.setParam('unit-03', 'q1', '热茶与水');
+  assert.equal(api.resolveStageView('unit-03').imageKey, 'unit-03:tea_water');
+  api.setParam('unit-03', 'q2', '10 份');
+  assert.equal(api.resolveStageView('unit-03').imageKey, 'unit-03:docs_10');
+  assert.equal(api.getTask('unit-03').params.q1, '热茶与水');
+  api.setParam('unit-03', 'q1', '热茶与水');
+  assert.equal(api.resolveStageView('unit-03').imageKey, 'unit-03:tea_water');
+  assert.equal(api.getTask('unit-03').params.q2, '10 份');
+
+  // UNIT 04: bilingual <-> skillbox_demo both directions preserve both params
+  api.setParam('unit-04', 'q1', '中英双语');
+  assert.equal(api.resolveStageView('unit-04').imageKey, 'unit-04:tablet_bilingual');
+  api.setParam('unit-04', 'q4', '小盒子方案');
+  assert.equal(api.resolveStageView('unit-04').imageKey, 'unit-04:skillbox_demo');
+  assert.equal(api.getTask('unit-04').params.q1, '中英双语');
+  api.setParam('unit-04', 'q1', '中英双语');
+  assert.equal(api.resolveStageView('unit-04').imageKey, 'unit-04:tablet_bilingual');
+  assert.equal(api.getTask('unit-04').params.q4, '小盒子方案');
+}
+
+// 10. Idle defaults, draft preview consistency, negation & non-clobbering time edits
+{
+  const { api } = loadApp();
+  // First open & direct jump to config without action -> idle, zero tasks
+  assert.equal(api.resolveStageView('unit-01').isIdle, true);
+  assert.equal(api.getTask('unit-01'), null);
+  api.setTab('config');
+  assert.equal(api.resolveStageView('unit-01').isIdle, true);
+  assert.equal(api.getTask('unit-01'), null);
+
+  // Typing / quick preset previews without creating a task
+  api.setTab('home');
+  api.updateDraft('unit-01', '明天 08:30-09:30 外带纸杯不要拉花冰咖啡', true);
+  assert.equal(api.getTask('unit-01'), null);
+  const pv = api.resolveStageView('unit-01');
+  assert.equal(pv.imageKey, 'unit-01:paper_cup');
+  assert.equal(pv.phase, '待命');
+  assert.ok(pv.fx.includes('iced'));
+
+  // Clearing text returns to idle
+  api.updateDraft('unit-01', '', true);
+  assert.equal(api.resolveStageView('unit-01').isIdle, true);
+
+  // Preview -> submitCommand carries parsed params into real task
+  api.updateDraft('unit-01', '明天 09:00-10:00 给门口客人端外带纸杯无拉花', true);
+  api.submitCommand();
+  assert.equal(api.getTask('unit-01').params.q1, '外带纸杯');
+  assert.equal(api.getTask('unit-01').params.q2, '无拉花');
+
+  // Manually choose 玻璃杯 in 02, then edit ONLY time in 01 -> must NOT overwrite 玻璃杯
+  api.setParam('unit-01', 'q1', '玻璃杯');
+  api.updateDraft('unit-01', '明天 10:00-11:00 给门口客人端外带纸杯无拉花', true);
+  assert.equal(api.getTask('unit-01').params.q1, '玻璃杯');
+  assert.equal(api.fmtClock(api.getTask('unit-01').serviceStartMs), '12.05 10:00');
+
+  // Explicit quick preset click (forcePreset: true) MUST reapply preset params even if keywords matched previously
+  api.updateDraft('unit-01', '明天 08:30-09:30 给门口客人端一杯外带纸杯无拉花热美式', true, { forcePreset: true });
+  assert.equal(api.getTask('unit-01').params.q1, '外带纸杯');
+  assert.equal(api.getTask('unit-01').params.q2, '无拉花');
+
+  // Negated entity exclusion: "不要纸杯，换陶瓷杯" must pick 陶瓷杯, "不要纸杯" alone must NOT pick 外带纸杯
+  const pNegSwap = api.parseDraftParams('明天 09:00-10:00 不要纸杯，换陶瓷杯', 'coffee');
+  assert.equal(pNegSwap.matchedParams.q1, '陶瓷杯');
+  const pNegOnly = api.parseDraftParams('明天 09:00-10:00 不要纸杯', 'coffee');
+  assert.equal(pNegOnly.matchedParams.q1, undefined);
+}
+
+// 11. Invalid ID/option rejection & preparing param edit preserves readyAtMs
+{
+  const { api } = loadApp();
+  api.setParam('unit-99', 'q1', '陶瓷杯');
+  api.setParam('unit-01', 'q1', '不存在的杯子');
+  assert.equal(Object.keys(api.state.tasks).length, 0);
+
+  api.submitCommand();
+  api.confirmAndTrain('unit-01');
+  const origReady = api.getTask('unit-01').readyAtMs;
+  api.setParam('unit-01', 'q1', '外带纸杯');
+  assert.equal(api.getTask('unit-01').readyAtMs, origReady);
+  assert.equal(api.resolveStageView('unit-01').phase, '云端训练');
+  assert.equal(api.resolveStageView('unit-01').imageKey, 'unit-01:paper_cup');
+}
+
+// 12. DOM double-buffer race guard: stale late image is dropped & same-image click does not reset src
+{
+  const classListMock = () => {
+    const s = new Set();
+    return {
+      add: (...a) => a.forEach((x) => s.add(x)),
+      remove: (...a) => a.forEach((x) => s.delete(x)),
+      toggle: (x, f) => (f ? s.add(x) : s.delete(x)),
+      contains: (x) => s.has(x)
+    };
+  };
+  const makeNode = (id) => ({
+    id,
+    dataset: {},
+    style: { setProperty: () => {} },
+    classList: classListMock(),
+    textContent: '',
+    innerHTML: '',
+    parentElement: null,
+    appendChild(child) { child.parentElement = this; },
+    getBoundingClientRect: () => ({ left: 300, top: 100, width: 400, height: 400 }),
+    getAttribute(k) { return k === 'src' ? this._src || null : null; },
+    set src(v) { this._src = v; this.srcWrites = (this.srcWrites || 0) + 1; },
+    get src() { return this._src || ''; },
+    srcWrites: 0,
+    complete: false,
+    naturalWidth: 0
+  });
+  const nodes = {};
+  [
+    'topClock', 'btnSimJump', 'syncBadge', 'addBoxModal', 'flowBar',
+    'homeLeft', 'homeRight', 'homeStageSlot', 'configLeft', 'configRight', 'configStageSlot',
+    'robotStage', 'robotVisual', 'robotBreath', 'stageImgA', 'stageImgB',
+    'stageFx', 'stageCaption', 'stageCapPhase', 'stageCapDetail', 'toastBar'
+  ].forEach((id) => { nodes[id] = makeNode(id); });
+
+  const mockDoc = {
+    addEventListener: () => {},
+    getElementById: (id) => nodes[id] || null,
+    querySelectorAll: () => [],
+    body: { dataset: {} }
+  };
+
+  const { api } = loadApp(mockDoc);
+  // First render starts loading unit-01:idle into stageImgB (since activeBuf starts 'A')
+  assert.equal(nodes.stageImgB.src, 'assets/stage/u01_00_idle.webp');
+  nodes.stageImgB.complete = true; nodes.stageImgB.naturalWidth = 1024;
+  nodes.stageImgB.onload();
+  assert.equal(nodes.stageImgB.classList.contains('is-visible'), true);
+
+  // Switch to paper cup (loads into stageImgA), then BEFORE stageImgA finishes, switch to glass_iced (loads into stageImgA again)
+  api.setParam('unit-01', 'q1', '外带纸杯');
+  const staleOnload = nodes.stageImgA.onload;
+  assert.equal(nodes.stageImgA.src, 'assets/stage/u01_03_paper_cup.webp');
+
+  api.setParam('unit-01', 'q1', '玻璃杯');
+  assert.equal(nodes.stageImgA.src, 'assets/stage/u01_04_glass_iced.webp');
+  const freshOnload = nodes.stageImgA.onload;
+
+  // Stale callback fires late -> must NOT flip visibility
+  staleOnload();
+  assert.equal(nodes.stageImgA.classList.contains('is-visible'), false);
+
+  // Fresh callback fires -> commits cleanly
+  freshOnload();
+  assert.equal(nodes.stageImgA.classList.contains('is-visible'), true);
+
+  // Re-clicking same cup or changing state-only option (均衡) must NOT rewrite img src
+  const writesBefore = nodes.stageImgA.srcWrites + nodes.stageImgB.srcWrites;
+  api.setParam('unit-01', 'q3', '均衡');
+  const writesAfter = nodes.stageImgA.srcWrites + nodes.stageImgB.srcWrites;
+  assert.equal(writesAfter, writesBefore, 'state-only click must not reload same stage image');
+
+  // Returning to already-shown image (glass_iced -> paper_cup pending -> back to glass_iced) MUST invalidate pending paper_cup!
+  api.setParam('unit-01', 'q1', '外带纸杯');
+  const staleReturnOnload = nodes.stageImgB.onload;
+  assert.equal(nodes.stageImgB.src, 'assets/stage/u01_03_paper_cup.webp');
+  api.setParam('unit-01', 'q1', '玻璃杯');
+  staleReturnOnload();
+  assert.equal(nodes.stageImgB.classList.contains('is-visible'), false, 'pending load must be invalidated when switching back to already-shown image');
+  assert.equal(nodes.stageImgA.classList.contains('is-visible'), true);
+}
+
+console.log('ALL 12 V2 END-TO-END & DYNAMIC STAGE GUARD TESTS PASSED');
