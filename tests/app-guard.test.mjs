@@ -16,6 +16,7 @@ function loadApp(extraDoc) {
   const fakeDoc = extraDoc || {
     addEventListener: () => {},
     getElementById: () => null,
+    querySelector: () => null,
     querySelectorAll: () => [],
     body: { dataset: {} }
   };
@@ -48,502 +49,487 @@ function loadApp(extraDoc) {
   };
 }
 
-// 1. Full 5-step end-to-end flow: home -> config -> sync -> live -> completed
+// 1. Static regression guards: zero legacy scenarioId / q1-q4 / 14.2 MB / CAM-01 leaks
 {
-  const { api, tickFlashTimers } = loadApp();
-  assert.equal(api.state.activeTab, 'home');
+  const runtimeJs = scripts[0][1];
+  assert.equal(/\bscenarioId\b/.test(runtimeJs), false, 'runtime JS must not contain legacy scenarioId');
+  assert.equal(/params\.q[1-4]\b/.test(runtimeJs), false, 'runtime JS must not reference legacy q1-q4 keys');
+  assert.equal(/14\.2\s*MB/.test(html), false, 'sync screen must not hardcode unverified 14.2 MB');
+  assert.equal(/CAM-01/.test(html), false, 'live screen must not use third-person CAM-01 badge');
+  assert.equal(/<body[^>]*\bdata-tab=/.test(html), false, '<body> must use data-active-screen');
+  assert.equal(/\.opt-btn:hover:not\(:disabled\)\s*\{/.test(html), false, '.opt-btn:hover must exclude :not(.is-active)');
+  assert.equal(/\.screen-home,\s*\.screen-config\s*\{\s*display:/m.test(html), false, 'responsive media queries must scope display overrides to .is-active');
+}
+
+// 2. Full 4 robots x 6 Skills = 24-cell heterogeneous capability matrix assertion
+{
+  const { api } = loadApp();
+  const expected = {
+    'unit-01': {
+      coffee_serve: 'available',
+      water_supply: 'constrained',
+      pantry_tidy: 'unsupported',
+      meeting_setup: 'unsupported',
+      wayfinding: 'constrained',
+      showroom_tour: 'unsupported'
+    },
+    'unit-02': {
+      coffee_serve: 'unsupported',
+      water_supply: 'available',
+      pantry_tidy: 'available',
+      meeting_setup: 'unsupported',
+      wayfinding: 'unsupported',
+      showroom_tour: 'unsupported'
+    },
+    'unit-03': {
+      coffee_serve: 'unsupported',
+      water_supply: 'constrained',
+      pantry_tidy: 'unsupported',
+      meeting_setup: 'available',
+      wayfinding: 'unsupported',
+      showroom_tour: 'unsupported'
+    },
+    'unit-04': {
+      coffee_serve: 'unsupported',
+      water_supply: 'unsupported',
+      pantry_tidy: 'unsupported',
+      meeting_setup: 'unsupported',
+      wayfinding: 'available',
+      showroom_tour: 'available'
+    }
+  };
+
+  let cellCount = 0;
+  for (const [rid, expMap] of Object.entries(expected)) {
+    const robot = api.getRobot(rid);
+    assert.ok(robot, `robot ${rid} must exist`);
+    let openForRobot = 0;
+    for (const sid of api.SKILL_ORDER) {
+      cellCount += 1;
+      const sk = api.getSkill(sid);
+      const res = api.assessSkill(robot, sk, api.skillDefaultsForRobot(sk, robot));
+      assert.equal(res.tier, expMap[sid], `matrix mismatch for ${rid} x ${sid}: got ${res.tier}, expected ${expMap[sid]}`);
+      if (res.tier === 'available' || res.tier === 'constrained') openForRobot += 1;
+      if (res.tier === 'unsupported') {
+        assert.equal(res.canSubmit, false);
+        assert.ok(res.blockers.length >= 1);
+        assert.ok(res.recommendations.length >= 1, `${rid} x ${sid} must recommend at least one capable robot`);
+      }
+    }
+    assert.ok(openForRobot >= 2, `${rid} must have at least 2 executable Skills`);
+  }
+  assert.equal(cellCount, 24, 'must verify all 24 Robot x Skill cells');
+
+  // Unknown lookups return null (never silently fall back to unit-01 or coffee_serve)
+  assert.equal(api.getRobot('unit-999'), null);
+  assert.equal(api.getSkill('nonexistent_skill'), null);
+}
+
+// 3. Dynamic Skill form switching, conditional fields, option-level body constraint & cross-robot rec
+{
+  const { api } = loadApp();
+
+  // UNIT 02: pantry_tidy with includeWater='no' must NOT include waterPack in frozen snapshot
+  api.selectRobot('unit-02');
+  api.setSkillForRobot('unit-02', 'pantry_tidy', false);
+  api.setParam('unit-02', 'includeWater', 'yes');
+  api.setParam('unit-02', 'waterPack', 'barrel');
+  api.setParam('unit-02', 'includeWater', 'no');
+  assert.equal(api.confirmAndTrain('unit-02'), true);
+  assert.equal(api.getTask('unit-02').params.waterPack, undefined, 'disabled conditional waterPack must be stripped from frozen snapshot');
+
+  // Once preparing, direct param mutation is rejected until explicitly withdrawn
+  assert.equal(api.setParam('unit-02', 'tidyScope', 'full_desk'), false);
+  assert.equal(api.withdrawToEdit('unit-02'), true);
+  assert.equal(api.getTask('unit-02'), null);
+
+  // Switch UNIT 02 to water_supply -> barrel is allowed!
+  api.setSkillForRobot('unit-02', 'water_supply', false);
+  assert.equal(api.setParam('unit-02', 'waterPack', 'barrel'), true);
+  assert.equal(api.ensureDraft('unit-02').params.waterPack, 'barrel');
+
+  // UNIT 03 on water_supply: bottle allowed, barrel hard-rejected (even via direct state function!)
+  api.selectRobot('unit-03');
+  api.setSkillForRobot('unit-03', 'water_supply', false);
+  assert.equal(api.setParam('unit-03', 'waterPack', 'barrel'), false, 'UNIT 03 must reject barrel water directly');
+  const u3BarrelCheck = api.assessSkill(api.getRobot('unit-03'), api.getSkill('water_supply'), { waterPack: 'barrel', destination: 'pantry' });
+  assert.equal(u3BarrelCheck.canSubmit, false);
+  assert.ok(u3BarrelCheck.recommendations.some((rec) => rec.robot.id === 'unit-02'), 'must recommend UNIT 02 for barrel water to pantry');
+
+  // Stale revision click must be rejected
+  const rev = api.ensureDraft('unit-03').revision;
+  assert.equal(api.setParam('unit-03', 'waterPack', 'bottle', 'water_supply', rev - 1), false, 'stale revision must be ignored');
+}
+
+// 4. Strict snapshot lifecycle, zero-flicker 0->100 flashing, dual-focus & explicit completion/missed-window
+{
+  const { api, tickFlashTimers, flashTimerCount } = loadApp();
+
+  // UNIT 01 coffee_serve end-to-end
   api.selectRobot('unit-01');
   api.submitCommand();
   assert.equal(api.state.activeTab, 'config');
-
-  api.setParam('unit-01', 'q1', '外带纸杯');
-  api.confirmAndTrain('unit-01');
+  assert.equal(api.confirmAndTrain('unit-01'), true);
   assert.equal(api.state.activeTab, 'sync');
   assert.equal(api.getTask('unit-01').status, 'preparing');
 
-  // Switch to unit-02 and back -> retains state
-  api.selectRobot('unit-02', 'home');
-  assert.equal(api.getTask('unit-02'), null);
-  api.selectRobot('unit-01', 'sync');
-  assert.equal(api.getTask('unit-01').params.q1, '外带纸杯');
+  // Double confirm must not create a second task
+  assert.equal(api.confirmAndTrain('unit-01'), false);
 
+  // +3H starts flashing monotonically from 0 -> 100
   api.advance3Hours(false);
-  tickFlashTimers(8);
+  assert.equal(api.getTask('unit-01').status, 'flashing');
+  assert.equal(api.getTask('unit-01').flashProgress, 0);
+  tickFlashTimers(1);
+  const midPct = api.getTask('unit-01').flashProgress;
+  assert.ok(midPct > 0 && midPct < 100, `expected intermediate flash progress, got ${midPct}`);
+  tickFlashTimers(6);
   assert.equal(api.getTask('unit-01').status, 'ready');
   assert.equal(api.getTask('unit-01').flashProgress, 100);
+  assert.equal(flashTimerCount(), 0);
 
+  // Jump to 09:00 -> UNIT 01 enters executing AND UNIT 02-04 routine schedules are executing too!
   api.jumpToWindow();
   assert.equal(api.getTask('unit-01').status, 'executing');
   assert.equal(api.state.activeTab, 'live');
-  assert.equal(api.state.activeChapterId, 'ch-02');
+  assert.equal(api.state.monitorRobotId, 'unit-01');
+  assert.equal(api.getLiveOperation('unit-02').status, 'executing');
+  assert.equal(api.getLiveOperation('unit-03').status, 'executing');
+  assert.equal(api.getLiveOperation('unit-04').status, 'executing');
 
-  api.markDone('unit-01');
+  // Dual focus: switching monitorRobotId to unit-02 MUST NOT change selectedRobotId (unit-01)
+  api.selectMonitorRobot('unit-02');
+  assert.equal(api.state.monitorRobotId, 'unit-02');
+  assert.equal(api.state.selectedRobotId, 'unit-01');
+  assert.equal(api.markDone('unit-02'), false, 'routine schedule cannot be completed via user markDone');
+  assert.equal(api.getTask('unit-01').status, 'executing');
+
+  // Explicit completion event marks UNIT 01 completed
+  api.selectMonitorRobot('unit-01');
+  assert.equal(api.markDone('unit-01'), true);
   assert.equal(api.getTask('unit-01').status, 'completed');
-  assert.equal(api.state.activeChapterId, 'ch-04');
-  assert.equal(api.fmtClock(api.getTask('unit-01').completedAtMs), '12.05 09:00');
-}
 
-// 2. Strict gate: unconfirmed or un-flashed tasks never execute
-{
-  const { api } = loadApp();
+  // Strict missed-window rule: jumping past an unstarted ready window marks missedWindow, NEVER auto-completed!
+  api.resetAll();
   api.selectRobot('unit-01');
-  api.submitCommand();
-  api.jumpToWindow();
-  assert.equal(api.getTask('unit-01').status, 'clarifying');
-  assert.notEqual(api.state.activeTab, 'live');
-}
-
-// 3. Reopening a ready task forces re-confirmation & re-flash while preserving params
-{
-  const { api } = loadApp();
-  api.selectRobot('unit-01');
-  api.submitCommand();
-  api.setParam('unit-01', 'q1', '外带纸杯');
   api.confirmAndTrain('unit-01');
   api.advance3Hours(true);
   assert.equal(api.getTask('unit-01').status, 'ready');
-  api.reopenForReedit('unit-01');
-  assert.equal(api.getTask('unit-01').status, 'clarifying');
-  assert.equal(api.getTask('unit-01').flashProgress, 0);
-  assert.equal(api.getTask('unit-01').params.q1, '外带纸杯');
-  assert.equal(api.state.activeTab, 'config');
-  assert.equal(api.resolveStageView('unit-01').phase, '待确认');
-}
-
-// 4. Multi-robot concurrent flashing completes independently & clears timers
-{
-  const { api, tickFlashTimers, flashTimerCount } = loadApp();
-  api.selectRobot('unit-01'); api.submitCommand(); api.confirmAndTrain('unit-01');
-  api.selectRobot('unit-03'); api.submitCommand(); api.confirmAndTrain('unit-03');
+  api.state.simNowMs = api.getTask('unit-01').serviceEndMs + 60 * 1000;
   api.advance3Hours(false);
-  assert.equal(flashTimerCount(), 2);
-  tickFlashTimers(8);
   assert.equal(api.getTask('unit-01').status, 'ready');
-  assert.equal(api.getTask('unit-03').status, 'ready');
-  assert.equal(flashTimerCount(), 0);
+  assert.equal(api.getTask('unit-01').missedWindow, true, 'unstarted passed window must be missedWindow, never completed');
 }
 
-// 5. Devices module: attaching a new dorsal SkillBox adds unit-05 with fallback avatar (never unit-01's avatar)
+// 5. Auto-walkthrough session isolation: mid-flashing task resumes from exact paused percentage!
+{
+  const { api, tickFlashTimers } = loadApp();
+  api.selectRobot('unit-01');
+  api.confirmAndTrain('unit-01');
+  api.advance3Hours(false);
+  tickFlashTimers(1); // 25%
+  const pausedPct = api.getTask('unit-01').flashProgress;
+  assert.equal(pausedPct, 25);
+
+  api.toggleAutoWalkthrough();
+  assert.equal(api.state.showcaseAutoRunning, true);
+  api.toggleAutoWalkthrough(); // stop & restore
+  assert.equal(api.state.showcaseAutoRunning, false);
+  assert.equal(api.getTask('unit-01').status, 'flashing');
+  assert.equal(api.getTask('unit-01').flashProgress, 25, 'restored task must resume from exact 25%, never jump to 100%');
+}
+
+// 6. Nameplate recognition & unique Box / Robot binding
 {
   const { api } = loadApp();
   assert.equal(api.state.robots.length, 4);
-  api.attachNewBox('二楼洽谈室', 'BOX-A05');
+
+  // Duplicate boxId with spaces/lowercase must be rejected!
+  const dupBox = api.attachNewBox('茶水间', ' box-a01 ', 'SN-SRV-05');
+  assert.equal(dupBox.ok, false);
+  assert.equal(api.state.robots.length, 4);
+
+  // Pre-registered nameplate SN-SRV-05 creates verified instance of model-serve-pro (NOT a 5th model)
+  const addKnown = api.attachNewBox('二楼洽谈室', 'BOX-A05', 'sn-srv-05');
+  assert.equal(addKnown.ok, true);
   assert.equal(api.state.robots.length, 5);
-  assert.equal(api.state.selectedRobotId, 'unit-05');
-  assert.equal(api.getRobot('unit-05').boxId, 'BOX-A05');
-  assert.equal(api.state.activeTab, 'home');
-  assert.equal(api.getRobotAvatar('unit-05'), 'assets/robot-bust.jpg');
-  assert.notEqual(api.getRobotAvatar('unit-05'), api.getRobotAvatar('unit-01'));
-  const v5 = api.resolveStageView('unit-05');
-  assert.equal(v5.src, 'assets/robot-bust.jpg');
-  assert.equal(v5.phase, '待命');
+  assert.equal(addKnown.robot.modelId, 'model-serve-pro');
+  assert.equal(addKnown.robot.recognitionStatus, 'verified');
+
+  // Idempotent duplicate submit returns existing without adding unit-06
+  const idem = api.attachNewBox('二楼洽谈室', 'BOX-A05', 'SN-SRV-05');
+  assert.equal(idem.ok, true);
+  assert.equal(api.state.robots.length, 5);
+
+  // Unknown nameplate creates unverified robot with ZERO open Skills (even if place is '茶水间')
+  const addUnknown = api.attachNewBox('茶水间', 'BOX-A06', 'SN-UNK-99');
+  assert.equal(addUnknown.ok, true);
+  assert.equal(addUnknown.robot.recognitionStatus, 'unverified');
+  assert.equal(addUnknown.robot.modelId, null);
+  const unkCheck = api.assessSkill(addUnknown.robot, api.getSkill('pantry_tidy'), {});
+  assert.equal(unkCheck.tier, 'unverified');
+  assert.equal(unkCheck.canSubmit, false);
+
+  // Newly added robot must NOT borrow UNIT 01 POV video!
+  const pov5 = api.resolvePovFeed('unit-05');
+  assert.equal(pov5.mode, 'empty');
 }
 
-// 6. Custom time window parsing & 3h feasibility check
+// 7. Strict POV truth & anti-mismatch guards + full 21 stage images, 4 avatars, 10 POV files, 1 floorplan manifest check
 {
   const { api } = loadApp();
-  api.state.drafts['unit-01'] = '明天 8:00 到 8:30 给客人端咖啡';
-  api.submitCommand();
+
+  // UNIT 02 doing water_supply (barrel) MUST NOT show mug-stacking POV snapshot!
+  api.selectRobot('unit-02');
+  api.setSkillForRobot('unit-02', 'water_supply', false);
+  api.setParam('unit-02', 'waterPack', 'barrel');
+  api.confirmAndTrain('unit-02');
+  api.advance3Hours(true);
+  const u2WaterPov = api.resolvePovFeed('unit-02');
+  assert.equal(u2WaterPov.mode, 'empty', 'UNIT 02 barrel water must not borrow mug-stacking POV');
+
+  // UNIT 04 wayfinding shows its own snapshot (never UNIT 01 coffee video!)
+  const u4Pov = api.resolvePovFeed('unit-04');
+  assert.equal(u4Pov.mode, 'snapshot');
+  assert.equal(u4Pov.src, 'assets/pov/pov_u04_showroom.webp');
+
+  // UNIT 01 glass iced coffee explicitly flags configMismatch
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.setParam('unit-01', 'cupType', 'glass');
+  api.setParam('unit-01', 'temperature', 'iced');
   api.confirmAndTrain('unit-01');
-  assert.equal(api.fmtClock(api.getTask('unit-01').serviceStartMs), '12.05 08:00');
   api.advance3Hours(true);
   api.jumpToWindow();
-  assert.equal(api.getTask('unit-01').status, 'executing');
-}
+  const u1IcedPov = api.resolvePovFeed('unit-01');
+  assert.equal(u1IcedPov.mode, 'video');
+  assert.equal(u1IcedPov.configMismatch, true);
+  assert.ok(u1IcedPov.camLabel.includes('配置不同'));
 
-// 7. Regression guards: body data-tab, hover specificity & responsive inactive screen display
-{
-  assert.equal(/<body[^>]*\bdata-tab=/.test(html), false, '<body> must use data-active-screen, never data-tab');
-  assert.equal(/closest\(['"]\[data-tab\]['"]\)/.test(html), false, 'use button[data-tab] in click delegation');
-  assert.equal(/\.opt-btn:hover:not\(:disabled\)\s*\{/.test(html), false, '.opt-btn:hover must exclude :not(.is-active)');
-  assert.equal(/\.screen-home,\s*\.screen-config\s*\{\s*display:/m.test(html), false, 'responsive media queries must scope display overrides to .screen-home.is-active, .screen-config.is-active so inactive screens stay display:none');
-}
-
-// 8. Asset manifest, size budget (<= 700 KiB), 84 full combinations & 18-image reachability
-{
-  const { api } = loadApp();
+  // Verify ALL 21 stage images + 4 avatars exist and stay <= 900 KiB total
   const stageFiles = new Set();
-  let totalBytes = 0;
-
-  for (const [rid, m] of Object.entries(api.ROBOT_MEDIA)) {
-    for (const rel of [m.avatar, m.idle, ...Object.values(m.props)]) {
+  let stageBytes = 0;
+  for (const m of Object.values(api.BODY_MODELS)) {
+    for (const rel of [m.media.avatar, m.media.idle, ...Object.values(m.media.props)]) {
       const full = path.join(rootDir, rel);
-      assert.ok(fs.existsSync(full), `missing stage asset for ${rid}: ${rel}`);
+      assert.ok(fs.existsSync(full), `missing stage asset: ${rel}`);
       if (!stageFiles.has(rel)) {
         stageFiles.add(rel);
-        totalBytes += fs.statSync(full).size;
+        stageBytes += fs.statSync(full).size;
       }
     }
   }
-  assert.equal(stageFiles.size, 22, 'must ship exactly 18 stage images + 4 dedicated avatars');
-  assert.ok(totalBytes <= 700 * 1024, `stage assets total ${totalBytes} bytes exceeds 700 KiB budget`);
+  assert.equal(stageFiles.size, 25, `expected 21 stage images + 4 avatars = 25 files, got ${stageFiles.size}`);
+  assert.ok(stageBytes <= 900 * 1024, `stage assets ${stageBytes} bytes exceed 900 KiB budget`);
 
-  // Enumerate all 84 full parameter combinations across the 4 robots
-  let comboCount = 0;
-  const seenImages = new Set();
-  for (const r of api.state.robots) {
-    const idleView = api.resolveStageView(r.id);
-    assert.ok(idleView.src && fs.existsSync(path.join(rootDir, idleView.src)));
-    seenImages.add(idleView.src);
-
-    const sc = api.SCENARIOS[r.scenarioId];
-    const [q1, q2, q3, q4] = sc.questions;
-    for (const o1 of q1.opts) {
-      for (const o2 of q2.opts) {
-        for (const o3 of q3.opts) {
-          for (const o4 of q4.opts) {
-            comboCount += 1;
-            api.selectRobot(r.id);
-            api.setParam(r.id, 'q1', o1);
-            api.setParam(r.id, 'q2', o2);
-            api.setParam(r.id, 'q3', o3);
-            api.setParam(r.id, 'q4', o4);
-            const v = api.resolveStageView(r.id);
-            assert.ok(v.src && fs.existsSync(path.join(rootDir, v.src)), `invalid src for ${r.id}`);
-            assert.ok(v.phase.length > 0 && v.detail.length > 0, `empty caption for ${r.id}`);
-            assert.ok(Array.isArray(v.fx), 'fx must be an array');
-            seenImages.add(v.src);
-          }
-        }
-      }
-    }
-  }
-  assert.equal(comboCount, 84, 'must cover all 84 combinations across 4 scenarios');
-
-  // Verify explicit entity-focus reaches all remaining prop images (all 18 main images)
+  // Verify ALL 3 new stage assets are reachable via resolveStageView!
   api.resetAll();
-  const explicitTouches = [
-    ['unit-01', 'q1', '陶瓷杯'], ['unit-01', 'q2', '标准拉花'],
-    ['unit-01', 'q2', '无拉花'], ['unit-01', 'q1', '外带纸杯'], ['unit-01', 'q1', '玻璃杯'],
-    ['unit-02', 'q1', '吧台杯具'], ['unit-02', 'q1', '全区台面'],
-    ['unit-02', 'q2', '桶装水'], ['unit-02', 'q2', '瓶装矿泉水'],
-    ['unit-03', 'q1', '矿泉水'], ['unit-03', 'q1', '热茶与水'],
-    ['unit-03', 'q2', '6 份'], ['unit-03', 'q2', '10 份'],
-    ['unit-04', 'q1', '简体中文'], ['unit-04', 'q1', '中英双语'],
-    ['unit-04', 'q4', '小盒子方案'], ['unit-04', 'q4', '全系产品']
+  api.setSkillForRobot('unit-01', 'water_supply', false);
+  assert.equal(api.resolveStageView('unit-01').src, 'assets/stage/u01_05_bottle_water.webp');
+  api.setSkillForRobot('unit-01', 'wayfinding', false);
+  assert.equal(api.resolveStageView('unit-01').src, 'assets/stage/u01_06_wayfinding.webp');
+  api.selectRobot('unit-03');
+  api.setSkillForRobot('unit-03', 'water_supply', false);
+  assert.equal(api.resolveStageView('unit-03').src, 'assets/stage/u03_04_bottle_water.webp');
+
+  // Verify ALL 10 POV files + 1 floorplan exist on disk & stay within size budget
+  const povFiles = [
+    ...api.POV_STAGES_COFFEE.flatMap((s) => [s.mp4, s.poster, ...(s.endPoster ? [s.endPoster] : [])]),
+    ...Object.values(api.POV_SNAPSHOTS).map((s) => s.src)
   ];
-  for (const [rid, k, val] of explicitTouches) {
-    api.setParam(rid, k, val);
-    seenImages.add(api.resolveStageView(rid).src);
-  }
-  assert.equal(seenImages.size, 18, `all 18 stage images must be reachable, got ${seenImages.size}`);
-}
-
-// 9. Conflict & click-order priority across all 4 robots
-{
-  const { api } = loadApp();
-
-  // UNIT 01: paper cup -> no latte -> iced stays paper_cup + iced; back to ceramic remembers no latte
-  api.setParam('unit-01', 'q1', '外带纸杯');
-  api.setParam('unit-01', 'q2', '无拉花');
-  api.setParam('unit-01', 'q4', '冰饮');
-  let v = api.resolveStageView('unit-01');
-  assert.equal(v.imageKey, 'unit-01:paper_cup');
-  assert.ok(v.fx.includes('iced'));
-
-  api.setParam('unit-01', 'q1', '陶瓷杯');
-  v = api.resolveStageView('unit-01');
-  assert.equal(v.imageKey, 'unit-01:ceramic_black');
-
-  // Glass + 65℃ hot: uses warm-pill (never steam-hot) and explicit schematic note
-  api.setParam('unit-01', 'q1', '玻璃杯');
-  api.setParam('unit-01', 'q4', '65℃ 热');
-  v = api.resolveStageView('unit-01');
-  assert.equal(v.imageKey, 'unit-01:glass_iced');
-  assert.ok(v.fx.includes('warm-pill'));
-  assert.equal(v.fx.includes('steam-hot'), false);
-  assert.ok(v.detail.includes('玻璃杯示意'));
-
-  // UNIT 02: barrel water -> full desk clean -> quiet pace keeps desk_clean + steady, retains barrel water param
-  api.setParam('unit-02', 'q2', '桶装水');
-  api.setParam('unit-02', 'q1', '全区台面');
-  api.setParam('unit-02', 'q3', '静音轻放');
-  v = api.resolveStageView('unit-02');
-  assert.equal(v.imageKey, 'unit-02:desk_clean');
-  assert.ok(v.fx.includes('steady'));
-  assert.equal(api.getTask('unit-02').params.q2, '桶装水');
-  api.setParam('unit-02', 'q2', '桶装水');
-  assert.equal(api.resolveStageView('unit-02').imageKey, 'unit-02:barrel_water');
-
-  // UNIT 03: tea_water <-> 10 docs both directions preserve both params
-  api.setParam('unit-03', 'q1', '热茶与水');
-  assert.equal(api.resolveStageView('unit-03').imageKey, 'unit-03:tea_water');
-  api.setParam('unit-03', 'q2', '10 份');
-  assert.equal(api.resolveStageView('unit-03').imageKey, 'unit-03:docs_10');
-  assert.equal(api.getTask('unit-03').params.q1, '热茶与水');
-  api.setParam('unit-03', 'q1', '热茶与水');
-  assert.equal(api.resolveStageView('unit-03').imageKey, 'unit-03:tea_water');
-  assert.equal(api.getTask('unit-03').params.q2, '10 份');
-
-  // UNIT 04: bilingual <-> skillbox_demo both directions preserve both params
-  api.setParam('unit-04', 'q1', '中英双语');
-  assert.equal(api.resolveStageView('unit-04').imageKey, 'unit-04:tablet_bilingual');
-  api.setParam('unit-04', 'q4', '小盒子方案');
-  assert.equal(api.resolveStageView('unit-04').imageKey, 'unit-04:skillbox_demo');
-  assert.equal(api.getTask('unit-04').params.q1, '中英双语');
-  api.setParam('unit-04', 'q1', '中英双语');
-  assert.equal(api.resolveStageView('unit-04').imageKey, 'unit-04:tablet_bilingual');
-  assert.equal(api.getTask('unit-04').params.q4, '小盒子方案');
-}
-
-// 10. Idle defaults, draft preview consistency, negation & non-clobbering time edits
-{
-  const { api } = loadApp();
-  // First open & direct jump to config without action -> idle, zero tasks
-  assert.equal(api.resolveStageView('unit-01').isIdle, true);
-  assert.equal(api.getTask('unit-01'), null);
-  api.setTab('config');
-  assert.equal(api.resolveStageView('unit-01').isIdle, true);
-  assert.equal(api.getTask('unit-01'), null);
-
-  // Typing / quick preset previews without creating a task
-  api.setTab('home');
-  api.updateDraft('unit-01', '明天 08:30-09:30 外带纸杯不要拉花冰咖啡', true);
-  assert.equal(api.getTask('unit-01'), null);
-  const pv = api.resolveStageView('unit-01');
-  assert.equal(pv.imageKey, 'unit-01:paper_cup');
-  assert.equal(pv.phase, '待命');
-  assert.ok(pv.fx.includes('iced'));
-
-  // Clearing text returns to idle
-  api.updateDraft('unit-01', '', true);
-  assert.equal(api.resolveStageView('unit-01').isIdle, true);
-
-  // Preview -> submitCommand carries parsed params into real task
-  api.updateDraft('unit-01', '明天 09:00-10:00 给门口客人端外带纸杯无拉花', true);
-  api.submitCommand();
-  assert.equal(api.getTask('unit-01').params.q1, '外带纸杯');
-  assert.equal(api.getTask('unit-01').params.q2, '无拉花');
-
-  // Manually choose 玻璃杯 in 02, then edit ONLY time in 01 -> must NOT overwrite 玻璃杯
-  api.setParam('unit-01', 'q1', '玻璃杯');
-  api.updateDraft('unit-01', '明天 10:00-11:00 给门口客人端外带纸杯无拉花', true);
-  assert.equal(api.getTask('unit-01').params.q1, '玻璃杯');
-  assert.equal(api.fmtClock(api.getTask('unit-01').serviceStartMs), '12.05 10:00');
-
-  // Explicit quick preset click (forcePreset: true) MUST reapply preset params even if keywords matched previously
-  api.updateDraft('unit-01', '明天 08:30-09:30 给门口客人端一杯外带纸杯无拉花热美式', true, { forcePreset: true });
-  assert.equal(api.getTask('unit-01').params.q1, '外带纸杯');
-  assert.equal(api.getTask('unit-01').params.q2, '无拉花');
-
-  // Negated entity exclusion: "不要纸杯，换陶瓷杯" must pick 陶瓷杯, "不要纸杯" alone must NOT pick 外带纸杯
-  const pNegSwap = api.parseDraftParams('明天 09:00-10:00 不要纸杯，换陶瓷杯', 'coffee');
-  assert.equal(pNegSwap.matchedParams.q1, '陶瓷杯');
-  const pNegOnly = api.parseDraftParams('明天 09:00-10:00 不要纸杯', 'coffee');
-  assert.equal(pNegOnly.matchedParams.q1, undefined);
-
-  // Full numeric token boundary: "120 分钟" must NOT match "20 分钟"; "16 份" must NOT match "6 份"
-  assert.equal(api.parseDraftParams('明天 09:30-11:30 展厅导览 120 分钟', 'showroom').matchedParams.q3, undefined);
-  assert.equal(api.parseDraftParams('明天 09:30-11:30 展厅导览 20 分钟', 'showroom').matchedParams.q3, '20 分钟');
-  assert.equal(api.parseDraftParams('明天 14:00-15:00 送 16 份资料', 'meeting').matchedParams.q2, undefined);
-}
-
-// 11. Invalid ID/option rejection & preparing param edit preserves readyAtMs
-{
-  const { api } = loadApp();
-  api.setParam('unit-99', 'q1', '陶瓷杯');
-  api.setParam('unit-01', 'q1', '不存在的杯子');
-  assert.equal(Object.keys(api.state.tasks).length, 0);
-
-  api.submitCommand();
-  api.confirmAndTrain('unit-01');
-  const origReady = api.getTask('unit-01').readyAtMs;
-  api.setParam('unit-01', 'q1', '外带纸杯');
-  assert.equal(api.getTask('unit-01').readyAtMs, origReady);
-  assert.equal(api.resolveStageView('unit-01').phase, '云端训练');
-  assert.equal(api.resolveStageView('unit-01').imageKey, 'unit-01:paper_cup');
-}
-
-// 12. DOM double-buffer race guard: stale late image is dropped & same-image click does not reset src
-{
-  const classListMock = () => {
-    const s = new Set();
-    return {
-      add: (...a) => a.forEach((x) => s.add(x)),
-      remove: (...a) => a.forEach((x) => s.delete(x)),
-      toggle: (x, f) => (f ? s.add(x) : s.delete(x)),
-      contains: (x) => s.has(x)
-    };
-  };
-  const makeNode = (id) => ({
-    id,
-    dataset: {},
-    style: { setProperty: () => {} },
-    classList: classListMock(),
-    textContent: '',
-    innerHTML: '',
-    parentElement: null,
-    appendChild(child) { child.parentElement = this; },
-    getBoundingClientRect: () => ({ left: 300, top: 100, width: 400, height: 400 }),
-    getAttribute(k) { return k === 'src' ? this._src || null : null; },
-    set src(v) { this._src = v; this.srcWrites = (this.srcWrites || 0) + 1; },
-    get src() { return this._src || ''; },
-    srcWrites: 0,
-    complete: false,
-    naturalWidth: 0
+  const uniquePov = [...new Set(povFiles)];
+  assert.equal(uniquePov.length, 10, `expected exactly 10 POV files, got ${uniquePov.length}`);
+  let povBytes = 0;
+  uniquePov.forEach((rel) => {
+    const full = path.join(rootDir, rel);
+    assert.ok(fs.existsSync(full), `missing POV asset: ${rel}`);
+    povBytes += fs.statSync(full).size;
   });
-  const nodes = {};
-  [
-    'topClock', 'btnSimJump', 'syncBadge', 'addBoxModal', 'flowBar',
-    'homeLeft', 'homeRight', 'homeStageSlot', 'configLeft', 'configRight', 'configStageSlot',
-    'robotStage', 'robotVisual', 'robotBreath', 'stageImgA', 'stageImgB',
-    'stageFx', 'stageCaption', 'stageCapPhase', 'stageCapDetail', 'toastBar'
-  ].forEach((id) => { nodes[id] = makeNode(id); });
+  assert.ok(povBytes <= 3.6 * 1024 * 1024, `POV assets ${povBytes} exceed 3.6 MiB budget`);
 
-  const mockDoc = {
-    addEventListener: () => {},
-    getElementById: (id) => nodes[id] || null,
-    querySelectorAll: () => [],
-    body: { dataset: {} }
-  };
-
-  const { api } = loadApp(mockDoc);
-  // First render starts loading unit-01:idle into stageImgB (since activeBuf starts 'A')
-  assert.equal(nodes.stageImgB.src, 'assets/stage/u01_00_idle.webp');
-  nodes.stageImgB.complete = true; nodes.stageImgB.naturalWidth = 1024;
-  nodes.stageImgB.onload();
-  assert.equal(nodes.stageImgB.classList.contains('is-visible'), true);
-
-  // Switch to paper cup (loads into stageImgA), then BEFORE stageImgA finishes, switch to glass_iced (loads into stageImgA again)
-  api.setParam('unit-01', 'q1', '外带纸杯');
-  const staleOnload = nodes.stageImgA.onload;
-  assert.equal(nodes.stageImgA.src, 'assets/stage/u01_03_paper_cup.webp');
-
-  api.setParam('unit-01', 'q1', '玻璃杯');
-  assert.equal(nodes.stageImgA.src, 'assets/stage/u01_04_glass_iced.webp');
-  const freshOnload = nodes.stageImgA.onload;
-
-  // Stale callback fires late -> must NOT flip visibility
-  staleOnload();
-  assert.equal(nodes.stageImgA.classList.contains('is-visible'), false);
-
-  // Fresh callback fires -> commits cleanly
-  freshOnload();
-  assert.equal(nodes.stageImgA.classList.contains('is-visible'), true);
-
-  // Re-clicking same cup or changing state-only option (均衡) must NOT rewrite img src
-  const writesBefore = nodes.stageImgA.srcWrites + nodes.stageImgB.srcWrites;
-  api.setParam('unit-01', 'q3', '均衡');
-  const writesAfter = nodes.stageImgA.srcWrites + nodes.stageImgB.srcWrites;
-  assert.equal(writesAfter, writesBefore, 'state-only click must not reload same stage image');
-
-  // Returning to already-shown image (glass_iced -> paper_cup pending -> back to glass_iced) MUST invalidate pending paper_cup!
-  api.setParam('unit-01', 'q1', '外带纸杯');
-  const staleReturnOnload = nodes.stageImgB.onload;
-  assert.equal(nodes.stageImgB.src, 'assets/stage/u01_03_paper_cup.webp');
-  api.setParam('unit-01', 'q1', '玻璃杯');
-  staleReturnOnload();
-  assert.equal(nodes.stageImgB.classList.contains('is-visible'), false, 'pending load must be invalidated when switching back to already-shown image');
-  assert.equal(nodes.stageImgA.classList.contains('is-visible'), true);
-
-  // Fast cross-robot switch (unit-01 -> unit-02 pending -> back to unit-01) MUST restore unit-01 visibility (never stay blank!)
-  api.selectRobot('unit-02');
-  assert.equal(nodes.stageImgA.classList.contains('is-visible'), false, 'old robot hides immediately when switching to another robot');
-  const staleUnit02Onload = nodes.stageImgB.onload;
-  api.selectRobot('unit-01');
-  assert.equal(nodes.stageImgA.classList.contains('is-visible'), true, 'returning to unit-01 before unit-02 finishes must restore unit-01 visibility');
-  staleUnit02Onload();
-  assert.equal(nodes.stageImgB.classList.contains('is-visible'), false, 'stale unit-02 load must be dropped after returning to unit-01');
+  const floorFull = path.join(rootDir, api.FLOORPLAN_IMG);
+  assert.ok(fs.existsSync(floorFull), 'missing venue floorplan');
+  assert.ok(fs.statSync(floorFull).size <= 250 * 1024, 'floorplan should stay <= 250 KiB');
 }
 
-// 13. v3.0.0 showcase video manifest, size budget (<= 4 MiB total) & 5-act split-screen mapping
+// 8. Negation & digit-boundary parsing guards + explicit invalid time window rejection
 {
   const { api } = loadApp();
-  let mp4Bytes = 0;
-  let posterBytes = 0;
-  assert.equal(api.SHOWCASE_SHOTS.length, 6, 'must define all 6 showcase shots');
-  for (const s of api.SHOWCASE_SHOTS) {
-    const mp4Path = path.join(rootDir, s.mp4);
-    const posterPath = path.join(rootDir, s.poster);
-    assert.ok(fs.existsSync(mp4Path), `missing showcase mp4: ${s.mp4}`);
-    assert.ok(fs.existsSync(posterPath), `missing showcase poster: ${s.poster}`);
-    mp4Bytes += fs.statSync(mp4Path).size;
-    posterBytes += fs.statSync(posterPath).size;
-  }
-  assert.ok(mp4Bytes <= 4 * 1024 * 1024, `total showcase MP4s ${mp4Bytes} exceed 4 MiB web budget`);
-  assert.ok(posterBytes <= 300 * 1024, `total showcase posters ${posterBytes} exceed 300 KiB budget`);
+  const p1 = api.parseSkillParams('明天 9 点来一杯不要拉花的陶瓷杯咖啡', 'coffee_serve');
+  assert.equal(p1.matchedParams.latteArt, 'plain');
+  assert.equal(p1.matchedParams.cupType, 'ceramic');
 
-  for (const ch of api.CHAPTERS) {
-    assert.ok(fs.existsSync(path.join(rootDir, ch.mp4)), `chapter mp4 must exist: ${ch.mp4}`);
-    assert.ok(fs.existsSync(path.join(rootDir, ch.poster)), `chapter poster must exist: ${ch.poster}`);
-  }
+  const p2 = api.parseSkillParams('明天送 16 份会议资料', 'meeting_setup');
+  assert.equal(p2.matchedParams.docCount, undefined, '16 份 must not falsely match 6 份');
+  assert.equal(p2.outOfRange.length, 1);
 
-  // Verify 5-act automatic mapping across real software transitions
-  api.setShowcaseMode(true);
-  assert.equal(api.state.showcaseMode, true);
-  assert.equal(api.resolveShowcaseShot().id, 'shot-01', 'Act 1 home idle -> shot-01');
-
-  api.submitCommand();
-  assert.equal(api.resolveShowcaseShot().id, 'shot-02', 'Act 2 config clarifying -> shot-02');
-
-  api.confirmAndTrain('unit-01');
-  assert.equal(api.resolveShowcaseShot().id, 'shot-03', 'Act 3 sync training/flashing -> shot-03');
-
-  api.advance3Hours(true);
-  assert.equal(api.resolveShowcaseShot().id, 'shot-03', 'Act 3 ready -> shot-03');
-
-  api.jumpToWindow();
-  assert.equal(api.resolveShowcaseShot().id, 'shot-04a', 'Act 4A executing starts at bar pickup');
-  assert.equal(api.resolveShowcaseShot().autoChain, true);
-
-  api.state.activeChapterId = 'ch-03';
-  assert.equal(api.resolveShowcaseShot().id, 'shot-04b', 'Act 4B corridor walk');
-
-  api.state.activeChapterId = 'ch-04';
-  assert.equal(api.resolveShowcaseShot().id, 'shot-04c', 'Act 4C guest serve');
-
-  api.markDone('unit-01');
-  assert.equal(api.resolveShowcaseShot().id, 'shot-04c', 'Act 5 completed stays on serve conclusion');
-
-  // Pinning a shot manually overrides live shot WITHOUT mutating activeChapterId, and switching tab clears pin cleanly
-  api.state.activeChapterId = 'ch-02';
-  api.pinShowcaseShot('shot-04b');
-  assert.equal(api.resolveShowcaseShot().id, 'shot-04b');
-  assert.equal(api.resolveShowcaseShot().pinned, true);
-  assert.equal(api.state.activeChapterId, 'ch-02', 'pinning right showcase shot must NOT mutate left activeChapterId');
-  api.setTab('home');
-  assert.equal(api.resolveShowcaseShot().pinned, false);
-
-  // Non-UNIT-01 robots must NEVER label UNIT 01's footage as CAM-02 茶水间实景
-  api.selectRobot('unit-02');
-  api.pinShowcaseShot('shot-04c');
-  const u2Shot = api.resolveShowcaseShot();
-  assert.equal(u2Shot.cam.includes('CAM-02'), false, 'UNIT 01 footage must not be mislabeled as CAM-02');
-  assert.ok(u2Shot.cam.includes('参考画面：UNIT 01'), 'must explicitly label reference footage source');
-
-  // Auto-walkthrough MUST preserve & restore user session (custom BOX-A05, tasks, uploadedMedia) on stop!
-  api.resetAll();
-  api.attachNewBox('二楼洽谈室', 'BOX-A05');
-  api.submitCommand();
-  api.state.uploadedMedia['unit-05'] = { url: 'blob:user-photo', type: 'image', name: 'real.jpg' };
-  api.toggleAutoWalkthrough();
-  assert.equal(api.state.showcaseAutoRunning, true);
-  assert.equal(api.state.robots.length, 4, 'isolated walkthrough runs on standard 4 units');
-  api.toggleAutoWalkthrough(); // stop & restore
-  assert.equal(api.state.showcaseAutoRunning, false);
-  assert.equal(api.state.robots.length, 5, 'stopping walkthrough must restore custom unit-05');
-  assert.equal(api.state.uploadedMedia['unit-05']?.url, 'blob:user-photo', 'stopping walkthrough must preserve uploadedMedia');
-  assert.ok(api.getTask('unit-05'), 'stopping walkthrough must restore unit-05 task');
-
-  // Advancing into executing window via +3H (not only jumpToWindow) MUST initialize activeChapterId to ch-02!
-  api.resetAll();
-  api.updateDraft('unit-01', '明天下午 14:00-15:00 给门口 VIP 客人端玻璃杯冰饮', true, { forcePreset: true });
-  api.submitCommand();
-  api.confirmAndTrain('unit-01');
-  api.advance3Hours(true); // 17:00
-  api.state.activeChapterId = 'ch-03';
-  for (let i = 0; i < 7; i++) api.advance3Hours(true); // +21h -> next day 14:00
-  assert.equal(api.getTask('unit-01').status, 'executing');
-  assert.equal(api.state.activeChapterId, 'ch-02', 'entering executing via +3H must start at ch-02 bar pickup');
-
-  // Non-ceramic-hot-latte UNIT 01 tasks must explicitly mark fixed footage as ceramic hot latte sample
-  assert.ok(api.resolveShowcaseShot().cam.includes('陶瓷杯热拿铁示例'), 'glass iced coffee must mark fixed ceramic hot latte footage as sample');
-  assert.ok(api.resolveShowcaseShot().badge.includes('热拿铁示例'), 'glass iced badge must note sample footage');
-
-  // Guard against stale hardcoded durations in config thumbnails or live player, and image upload occlusion
-  assert.equal(html.includes('01:36'), false, 'live player must not hardcode stale 01:36 duration');
-  assert.equal(html.includes('<span class="dur-badge">00:12</span>'), false, 'config thumbnails must read dynamic CHAPTERS durations');
-  assert.ok(html.includes("${isImageUpload ? '' : `<video id=\"liveVideo\""), 'uploaded replacement image must not be occluded by a <video> element');
+  const wBad = api.parseWindowDetailed('明天 15:00-14:00 给门口客人端咖啡', api.getSkill('coffee_serve'));
+  assert.equal(wBad.invalid, true, 'end before start must be flagged invalid');
 }
 
-console.log('ALL 13 V3 END-TO-END, STAGE & SHOWCASE VIDEO GUARD TESTS PASSED');
+// 9. Codex review regression guards (all 11 blockers mechanically enforced!)
+{
+  const { api } = loadApp();
+
+  // 9.1 Routine schedule conflict blocks overlapping dispatch until explicitly replaced for that exact window
+  api.selectRobot('unit-04');
+  api.updateDraft('unit-04', '明天 09:30-11:00 从科技展厅引导访客至洗手间通道口', true);
+  assert.equal(api.confirmAndTrain('unit-04'), false, 'must block overlap with UNIT 04 routine 08:40-10:30');
+  const u4OverlapCheck = api.assessSkill(api.getRobot('unit-04'), api.getSkill('wayfinding'), api.ensureDraft('unit-04').params, { promptText: api.ensureDraft('unit-04').text });
+  api.ensureDraft('unit-04').replaceRoutineWindow = { taskId: u4OverlapCheck.routineConflict.taskId, startMs: u4OverlapCheck.serviceStartMs, endMs: u4OverlapCheck.serviceEndMs };
+  assert.equal(api.confirmAndTrain('unit-04'), true, 'explicit routine replacement must allow dispatch');
+  assert.equal(api.state.fleetSchedules['unit-04'], undefined, 'replaced routine schedule must be removed');
+
+  // 9.2 Cross-robot recommendation carries validated candidate pickupZone (UNIT 01 -> UNIT 02 barrel water)
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.updateDraft('unit-01', '明天 10:30-11:30 把桶装水送到茶水间补给位', true);
+  api.applyRecommendation('unit-01', 'unit-02');
+  assert.equal(api.state.selectedRobotId, 'unit-02');
+  assert.equal(api.ensureDraft('unit-02').params.sourceZone, 'pantry', 'must adopt UNIT 02 native pickup hub');
+  const u2Check = api.assessSkill(api.getRobot('unit-02'), api.getSkill('water_supply'), api.ensureDraft('unit-02').params, { promptText: api.ensureDraft('unit-02').text });
+  assert.equal(u2Check.canSubmit, true, 'switched UNIT 02 draft must immediately pass pre-check');
+
+  // 9.3 Every robot wayfindRoute has a matching entry in VENUE_ROUTES
+  for (const r of api.state.robots) {
+    for (const [s, d] of r.wayfindRoutes || []) {
+      const key = `wayfind:${s}->${d}`;
+      assert.ok(api.VENUE_ROUTES[key], `missing VENUE_ROUTES entry for ${r.id}: ${key}`);
+    }
+  }
+  const u4LobbyRestroom = api.assessSkill(api.getRobot('unit-04'), api.getSkill('wayfinding'), { startPoint: 'lobby', destination: 'restroom', language: 'zh' }, { promptText: '明天 10:30-11:30' });
+  assert.equal(u4LobbyRestroom.canSubmit, true, 'UNIT 04 lobby->restroom must pass route check');
+
+  // 9.4 Specific phrase "VIP 访客" beats generic inner "访客"
+  const vipParsed = api.parseSkillParams('明天 14:00-15:00 给门口 VIP 访客端玻璃杯冰饮', 'coffee_serve');
+  assert.equal(vipParsed.matchedParams.recipient, 'vip');
+  assert.equal(vipParsed.matchedParams.cupType, 'glass');
+  assert.equal(vipParsed.matchedParams.temperature, 'iced');
+
+  // 9.5 Deleting keywords from prompt restores text-sourced defaults while preserving manual form clicks
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.updateDraft('unit-01', '明天 09:00-10:00 给门口客人端玻璃杯冰咖啡', true);
+  assert.equal(api.ensureDraft('unit-01').params.cupType, 'glass');
+  assert.equal(api.ensureDraft('unit-01').params.temperature, 'iced');
+  api.setParam('unit-01', 'stability', 'balanced'); // manual click
+  api.updateDraft('unit-01', '明天 09:00-10:00 给门口客人端咖啡', true);
+  assert.equal(api.ensureDraft('unit-01').params.cupType, 'ceramic', 'deleted text keyword must revert to default');
+  assert.equal(api.ensureDraft('unit-01').params.temperature, 'hot65', 'deleted text keyword must revert to default');
+  assert.equal(api.ensureDraft('unit-01').params.stability, 'balanced', 'manual pill click must survive text edit');
+
+  // 9.6 Locked snapshot keeps frozen date after advancing simNowMs to execution day
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.confirmAndTrain('unit-01');
+  const frozenStart = api.getTask('unit-01').serviceStartMs;
+  api.advance3Hours(true);
+  api.jumpToWindow();
+  const lockedAssess = api.assessSkill(api.getRobot('unit-01'), api.getSkill('coffee_serve'), api.getTask('unit-01').params, {
+    promptText: api.getTask('unit-01').prompt,
+    frozenWindow: { startMs: api.getTask('unit-01').serviceStartMs, endMs: api.getTask('unit-01').serviceEndMs },
+    replaceRoutine: true,
+    excludeTaskId: api.getTask('unit-01').taskId
+  });
+  assert.equal(lockedAssess.serviceStartMs, frozenStart, 'locked config view must preserve frozen date');
+
+  // 9.7 Monitor jump targets monitorRobotId (NOT selectedRobotId)
+  api.resetAll();
+  api.selectRobot('unit-03'); // 14:00 draft
+  api.selectMonitorRobot('unit-02'); // 08:45 routine
+  assert.equal(api.fmtClock(api.nextJumpTargetMs('unit-02')), '12.05 08:45');
+  api.jumpToWindow('unit-02');
+  assert.equal(api.fmtClock(api.state.simNowMs), '12.05 08:45');
+  assert.equal(api.getLiveOperation('unit-02').status, 'executing');
+
+  // 9.8 Bar-side coffee destination never pretends to be lobby-delivery POV
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.setParam('unit-01', 'destination', 'bar');
+  api.confirmAndTrain('unit-01');
+  api.advance3Hours(true);
+  api.jumpToWindow();
+  const barPov = api.resolvePovFeed('unit-01');
+  assert.equal(barPov.routeMismatch, true);
+  assert.equal(barPov.stages.length, 1);
+  assert.ok(barPov.camLabel.includes('路线不同'));
+
+  // 9.9 Unverified robot nameplate can be corrected in-place while retaining its boxId
+  api.resetAll();
+  const unk = api.attachNewBox('三楼', 'BOX-A06', 'SN-UNK-99');
+  assert.equal(unk.robot.recognitionStatus, 'unverified');
+  const fixed = api.correctRobotNameplate(unk.robot.id, 'SN-SRV-05');
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.robot.boxId, 'BOX-A06', 'must retain original boxId');
+  assert.equal(fixed.robot.recognitionStatus, 'verified');
+  assert.equal(fixed.robot.modelId, 'model-serve-pro');
+
+  // 9.10 Hardware cards share getLiveOperation status badge for executing routine schedules
+  api.resetAll();
+  api.jumpToWindow('unit-02');
+  const u2Badge = api.liveOpStatusInfo(api.getRobot('unit-02'), api.getLiveOperation('unit-02'));
+  assert.equal(u2Badge.short, '执行中');
+
+  // 9.11 Floorplan container uses exact 4:3 aspect-locked sizing (never object-fit: cover cropping)
+  assert.equal(/\.venue-map-bg\s*\{[^}]*object-fit:\s*cover/.test(html), false, 'floorplan bg must not use object-fit: cover');
+  assert.ok(/container-type:\s*size/.test(html), 'floorplan wrap must use container-type: size for exact 4:3 pin alignment');
+}
+
+// 10. Round-2 edge-case regression guards (all 7 items mechanically enforced!)
+{
+  const { api } = loadApp();
+
+  // 10.1 Changing back to non-overlapping window preserves routine schedule (never deletes it!)
+  api.selectRobot('unit-04');
+  api.updateDraft('unit-04', '明天 09:30-11:00 从科技展厅引导访客至洗手间通道口', true);
+  const ov = api.assessSkill(api.getRobot('unit-04'), api.getSkill('wayfinding'), api.ensureDraft('unit-04').params, { promptText: api.ensureDraft('unit-04').text });
+  api.ensureDraft('unit-04').replaceRoutineWindow = { taskId: ov.routineConflict.taskId, startMs: ov.serviceStartMs, endMs: ov.serviceEndMs };
+  api.updateDraft('unit-04', '明天 10:30-11:30 从科技展厅引导访客至洗手间通道口', true);
+  assert.equal(api.ensureDraft('unit-04').replaceRoutineWindow, null, 'window edit must clear old routine replacement');
+  assert.equal(api.confirmAndTrain('unit-04'), true);
+  assert.ok(api.state.fleetSchedules['unit-04'], 'non-overlapping dispatch must NOT delete UNIT 04 routine schedule');
+
+  // 10.2 Out-of-range docCount ("16 份") survives cross-robot recommendation AND re-clicking same Skill
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.updateDraft('unit-01', '明天 14:00-15:00 为大会议室送 16 份资料', true);
+  api.applyRecommendation('unit-01', 'unit-03');
+  assert.equal(api.state.selectedRobotId, 'unit-03');
+  assert.equal(api.ensureDraft('unit-03').outOfRange.length, 1, '16 份 outOfRange must survive switch to UNIT 03');
+  assert.equal(api.confirmAndTrain('unit-03'), false, 'UNIT 03 must still reject 16 份 until user picks 6 or 10');
+  api.setSkillForRobot('unit-03', 'meeting_setup', false);
+  assert.equal(api.ensureDraft('unit-03').outOfRange.length, 1, 're-clicking same Skill must not wipe outOfRange');
+
+  // 10.3 Non-segmented-video executing task (UNIT 03 meeting_setup) advances map marker to active room spot
+  api.resetAll();
+  api.selectRobot('unit-03');
+  assert.equal(api.confirmAndTrain('unit-03'), true);
+  api.advance3Hours(true);
+  api.jumpToWindow('unit-03');
+  assert.equal(api.getTask('unit-03').status, 'executing');
+  assert.equal(api.state.liveStageByRobot['unit-03'], 2, 'UNIT 03 executing meeting_setup must advance to boardroom spot');
+
+  // 10.4 Showroom full5 tour uses dedicated 5-stop route (distinct from core3)
+  api.resetAll();
+  api.selectRobot('unit-04');
+  api.setSkillForRobot('unit-04', 'showroom_tour', false);
+  api.setParam('unit-04', 'routeDepth', 'full5');
+  const full5Assess = api.assessSkill(api.getRobot('unit-04'), api.getSkill('showroom_tour'), api.ensureDraft('unit-04').params, { promptText: '明天 10:30-11:30' });
+  assert.equal(full5Assess.routeKey, 'showroom:showroom->full5');
+  assert.equal(api.VENUE_ROUTES['showroom:showroom->full5'].stageSpots.length, 5);
+  assert.equal(api.VENUE_ROUTES['showroom:showroom->core3'].stageSpots.length, 3);
+
+  // 10.5 Routine schedule after its end window reports 'ended' (not 'ready') in both Live and Devices
+  api.resetAll();
+  api.jumpToWindow('unit-02'); // 12.05 08:45
+  api.advance3Hours(false); // 12.05 11:45 (past 10:15 end!)
+  const u2After = api.getLiveOperation('unit-02');
+  assert.equal(u2After.status, 'ended');
+  assert.equal(api.liveOpStatusInfo(api.getRobot('unit-02'), u2After).short, '已结束');
+
+  // 10.6 Home CTA uses data-open-monitor for executing/completed tasks & homeSkillStrip/homeQuickPresets sync on live typing
+  assert.ok(html.includes('data-open-monitor="${robot.id}">前往 ${esc(robot.code)} 实时监控大屏'), 'home CTA must carry data-open-monitor');
+  assert.ok(html.includes('id="homeSkillStrip"') && html.includes('id="homeQuickPresets"'), 'home live input sync must update skill strip & quick presets');
+}
+
+console.log('ALL 10 V4.0.0 GUARD TEST SUITES PASSED (24-CELL MATRIX + DYNAMIC SKILLS + POV + FLOORPLAN + SNAPSHOTS + ALL CODEX REVIEW GUARDS)');
