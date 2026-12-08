@@ -1,8 +1,8 @@
 {
   "name": "skillbox-demo",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "SkillBox 机器人外挂技能管家 — 端到端交互原型",
+  "description": "SkillBox 机器人外挂技能管家 — 4.0 异构本体 × 动态 Skill × 全景地图与第一视角实时监控原型",
   "scripts": {
     "test": "node tests/app-guard.test.mjs",
     "dev": "python3 -m http.server 8771"
