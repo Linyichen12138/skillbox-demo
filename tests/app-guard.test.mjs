@@ -367,4 +367,111 @@ function loadApp(extraDoc) {
   assert.equal(wBad.invalid, true, 'end before start must be flagged invalid');
 }
 
-console.log('ALL 8 V4.0.0 GUARD TEST SUITES PASSED (24-CELL MATRIX + DYNAMIC SKILLS + POV + FLOORPLAN + SNAPSHOTS)');
+// 9. Codex review regression guards (all 11 blockers mechanically enforced!)
+{
+  const { api } = loadApp();
+
+  // 9.1 Routine schedule conflict blocks overlapping dispatch until explicitly replaced
+  api.selectRobot('unit-04');
+  api.updateDraft('unit-04', '明天 09:30-11:00 从科技展厅引导访客至洗手间通道口', true);
+  assert.equal(api.confirmAndTrain('unit-04'), false, 'must block overlap with UNIT 04 routine 08:40-10:30');
+  api.ensureDraft('unit-04').replaceRoutine = true;
+  assert.equal(api.confirmAndTrain('unit-04'), true, 'explicit routine replacement must allow dispatch');
+  assert.equal(api.state.fleetSchedules['unit-04'], undefined, 'replaced routine schedule must be removed');
+
+  // 9.2 Cross-robot recommendation carries validated candidate pickupZone (UNIT 01 -> UNIT 02 barrel water)
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.updateDraft('unit-01', '明天 10:30-11:30 把桶装水送到茶水间补给位', true);
+  api.applyRecommendation('unit-01', 'unit-02');
+  assert.equal(api.state.selectedRobotId, 'unit-02');
+  assert.equal(api.ensureDraft('unit-02').params.sourceZone, 'pantry', 'must adopt UNIT 02 native pickup hub');
+  const u2Check = api.assessSkill(api.getRobot('unit-02'), api.getSkill('water_supply'), api.ensureDraft('unit-02').params, { promptText: api.ensureDraft('unit-02').text });
+  assert.equal(u2Check.canSubmit, true, 'switched UNIT 02 draft must immediately pass pre-check');
+
+  // 9.3 Every robot wayfindRoute has a matching entry in VENUE_ROUTES
+  for (const r of api.state.robots) {
+    for (const [s, d] of r.wayfindRoutes || []) {
+      const key = `wayfind:${s}->${d}`;
+      assert.ok(api.VENUE_ROUTES[key], `missing VENUE_ROUTES entry for ${r.id}: ${key}`);
+    }
+  }
+  const u4LobbyRestroom = api.assessSkill(api.getRobot('unit-04'), api.getSkill('wayfinding'), { startPoint: 'lobby', destination: 'restroom', language: 'zh' }, { promptText: '明天 10:30-11:30' });
+  assert.equal(u4LobbyRestroom.canSubmit, true, 'UNIT 04 lobby->restroom must pass route check');
+
+  // 9.4 Specific phrase "VIP 访客" beats generic inner "访客"
+  const vipParsed = api.parseSkillParams('明天 14:00-15:00 给门口 VIP 访客端玻璃杯冰饮', 'coffee_serve');
+  assert.equal(vipParsed.matchedParams.recipient, 'vip');
+  assert.equal(vipParsed.matchedParams.cupType, 'glass');
+  assert.equal(vipParsed.matchedParams.temperature, 'iced');
+
+  // 9.5 Deleting keywords from prompt restores text-sourced defaults while preserving manual form clicks
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.updateDraft('unit-01', '明天 09:00-10:00 给门口客人端玻璃杯冰咖啡', true);
+  assert.equal(api.ensureDraft('unit-01').params.cupType, 'glass');
+  assert.equal(api.ensureDraft('unit-01').params.temperature, 'iced');
+  api.setParam('unit-01', 'stability', 'balanced'); // manual click
+  api.updateDraft('unit-01', '明天 09:00-10:00 给门口客人端咖啡', true);
+  assert.equal(api.ensureDraft('unit-01').params.cupType, 'ceramic', 'deleted text keyword must revert to default');
+  assert.equal(api.ensureDraft('unit-01').params.temperature, 'hot65', 'deleted text keyword must revert to default');
+  assert.equal(api.ensureDraft('unit-01').params.stability, 'balanced', 'manual pill click must survive text edit');
+
+  // 9.6 Locked snapshot keeps frozen date after advancing simNowMs to execution day
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.confirmAndTrain('unit-01');
+  const frozenStart = api.getTask('unit-01').serviceStartMs;
+  api.advance3Hours(true);
+  api.jumpToWindow();
+  const lockedAssess = api.assessSkill(api.getRobot('unit-01'), api.getSkill('coffee_serve'), api.getTask('unit-01').params, {
+    promptText: api.getTask('unit-01').prompt,
+    frozenWindow: { startMs: api.getTask('unit-01').serviceStartMs, endMs: api.getTask('unit-01').serviceEndMs },
+    replaceRoutine: true,
+    excludeTaskId: api.getTask('unit-01').taskId
+  });
+  assert.equal(lockedAssess.serviceStartMs, frozenStart, 'locked config view must preserve frozen date');
+
+  // 9.7 Monitor jump targets monitorRobotId (NOT selectedRobotId)
+  api.resetAll();
+  api.selectRobot('unit-03'); // 14:00 draft
+  api.selectMonitorRobot('unit-02'); // 08:45 routine
+  assert.equal(api.fmtClock(api.nextJumpTargetMs('unit-02')), '12.05 08:45');
+  api.jumpToWindow('unit-02');
+  assert.equal(api.fmtClock(api.state.simNowMs), '12.05 08:45');
+  assert.equal(api.getLiveOperation('unit-02').status, 'executing');
+
+  // 9.8 Bar-side coffee destination never pretends to be lobby-delivery POV
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.setParam('unit-01', 'destination', 'bar');
+  api.confirmAndTrain('unit-01');
+  api.advance3Hours(true);
+  api.jumpToWindow();
+  const barPov = api.resolvePovFeed('unit-01');
+  assert.equal(barPov.routeMismatch, true);
+  assert.equal(barPov.stages.length, 1);
+  assert.ok(barPov.camLabel.includes('路线不同'));
+
+  // 9.9 Unverified robot nameplate can be corrected in-place while retaining its boxId
+  api.resetAll();
+  const unk = api.attachNewBox('三楼', 'BOX-A06', 'SN-UNK-99');
+  assert.equal(unk.robot.recognitionStatus, 'unverified');
+  const fixed = api.correctRobotNameplate(unk.robot.id, 'SN-SRV-05');
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.robot.boxId, 'BOX-A06', 'must retain original boxId');
+  assert.equal(fixed.robot.recognitionStatus, 'verified');
+  assert.equal(fixed.robot.modelId, 'model-serve-pro');
+
+  // 9.10 Hardware cards share getLiveOperation status badge for executing routine schedules
+  api.resetAll();
+  api.jumpToWindow('unit-02');
+  const u2Badge = api.liveOpStatusInfo(api.getRobot('unit-02'), api.getLiveOperation('unit-02'));
+  assert.equal(u2Badge.short, '执行中');
+
+  // 9.11 Floorplan container uses exact 4:3 aspect-locked sizing (never object-fit: cover cropping)
+  assert.equal(/\.venue-map-bg\s*\{[^}]*object-fit:\s*cover/.test(html), false, 'floorplan bg must not use object-fit: cover');
+  assert.ok(/container-type:\s*size/.test(html), 'floorplan wrap must use container-type: size for exact 4:3 pin alignment');
+}
+
+console.log('ALL 9 V4.0.0 GUARD TEST SUITES PASSED (24-CELL MATRIX + DYNAMIC SKILLS + POV + FLOORPLAN + SNAPSHOTS + CODEX REVIEW GUARDS)');

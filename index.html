@@ -296,8 +296,8 @@
     body[data-showcase="on"] .sync-card { width: min(410px, 100%); padding: 20px; }
 
     /* ================= Main Workspace ================= */
-    .stage { flex: 1; min-height: 0; position: relative; display: flex; }
-    .screen { display: none; width: 100%; height: 100%; animation: screenIn 150ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .stage { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; }
+    .screen { display: none; width: 100%; min-width: 0; max-width: 100%; height: 100%; animation: screenIn 150ms cubic-bezier(0.22, 1, 0.36, 1); }
     .screen.is-active { display: flex; }
     @keyframes screenIn { from { opacity: 0.92; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -724,11 +724,11 @@
     .config-right {
       width: min(610px, 47%);
       flex-shrink: 0;
-      padding: 18px 20px;
+      padding: 14px 18px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
+      gap: 9px;
       overflow-y: auto;
       scrollbar-width: none;
     }
@@ -749,13 +749,13 @@
 
     .skill-cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 8px; }
     .skill-pick-card {
-      padding: 10px 12px;
-      border-radius: 13px;
+      padding: 8px 10px;
+      border-radius: 12px;
       background: rgba(255, 255, 255, 0.045);
       border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       text-align: left;
       transition: all var(--ease);
     }
@@ -807,14 +807,14 @@
       flex-wrap: wrap;
     }
 
-    .option-rows { display: flex; flex-direction: column; gap: 8px; }
+    .option-rows { display: flex; flex-direction: column; gap: 6px; }
     .opt-row {
       display: grid;
-      grid-template-columns: 86px 1fr;
+      grid-template-columns: 82px 1fr;
       align-items: center;
-      gap: 10px;
-      padding: 6px 8px 6px 12px;
-      border-radius: 13px;
+      gap: 8px;
+      padding: 5px 7px 5px 11px;
+      border-radius: 12px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.075);
     }
@@ -823,14 +823,14 @@
     .opt-group { display: flex; flex-wrap: wrap; gap: 6px; }
     .opt-btn {
       flex: 1 1 auto;
-      min-width: 78px;
-      min-height: 36px;
-      padding: 0 10px;
-      border-radius: 10px;
+      min-width: 72px;
+      min-height: 32px;
+      padding: 0 9px;
+      border-radius: 9px;
       background: rgba(255, 255, 255, 0.055);
       border: 1px solid rgba(255, 255, 255, 0.08);
       color: #d6d6e6;
-      font-size: 13px;
+      font-size: 12.5px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -847,28 +847,28 @@
 
     /* Feasibility Pre-Check Strip */
     .verify-box {
-      padding: 10px 12px;
-      border-radius: 14px;
+      padding: 8px 11px;
+      border-radius: 13px;
       background: rgba(255, 255, 255, 0.035);
       border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
     .verify-box.is-pass { border-color: rgba(60, 216, 138, 0.34); background: rgba(60, 216, 138, 0.05); }
     .verify-box.is-fail { border-color: rgba(255, 148, 148, 0.42); background: rgba(255, 148, 148, 0.07); }
-    .verify-head { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 500; }
-    .verify-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .verify-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 500; }
+    .verify-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
     .verify-item {
-      padding: 6px 9px;
-      border-radius: 9px;
+      padding: 5px 8px;
+      border-radius: 8px;
       background: rgba(10, 10, 16, 0.42);
       border: 1px solid rgba(255, 255, 255, 0.06);
-      font-size: 11.5px;
+      font-size: 11px;
       display: flex;
       align-items: flex-start;
       gap: 6px;
-      line-height: 1.35;
+      line-height: 1.3;
     }
     .verify-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; background: var(--ok); }
     .verify-item.is-warn .verify-dot { background: var(--amber); }
@@ -1027,12 +1027,13 @@
     .fleet-dot.is-exec { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
     .fleet-dot.is-ready { background: var(--accent); }
 
-    /* Shared Architectural Floorplan Map Canvas */
+    /* Shared Architectural Floorplan Map Canvas (Exact 4:3 letterboxed so pins & routes NEVER drift) */
     .venue-map-wrap {
       position: relative;
       width: 100%;
       flex: 1;
       min-height: 220px;
+      container-type: size;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1044,9 +1045,10 @@
 
     .venue-map-stage {
       position: relative;
-      width: 100%;
+      width: min(100cqw, calc(100cqh * 4 / 3));
+      height: min(100cqh, calc(100cqw * 3 / 4));
+      max-width: 100%;
       max-height: 100%;
-      aspect-ratio: 4 / 3;
       overflow: hidden;
     }
 
@@ -1055,7 +1057,7 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: fill;
       display: block;
       filter: brightness(0.95) contrast(1.05);
     }
@@ -1439,18 +1441,19 @@
     }
 
     @media (max-width: 780px) {
-      .app { overflow-x: hidden; }
+      .app { overflow-x: hidden; width: 100%; max-width: 100vw; }
+      .workspace-split, .stage, .screen { min-width: 0; width: 100%; max-width: 100%; }
       .topbar { grid-template-columns: 1fr; gap: 8px; }
       .seg-nav { width: 100%; }
-      .screen-home.is-active, .screen-config.is-active { display: flex; flex-direction: column; gap: 12px; }
-      .home-left, .config-left { max-height: none; padding: 12px; gap: 10px; }
-      .unit-stack, .avatar-grid { display: flex; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+      .screen-home.is-active, .screen-config.is-active { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; }
+      .home-left, .config-left { width: 100%; max-width: 100%; min-width: 0; max-height: none; padding: 12px; gap: 10px; overflow: hidden; }
+      .unit-stack, .avatar-grid { display: flex; flex-direction: row; width: 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
       .unit-stack::-webkit-scrollbar, .avatar-grid::-webkit-scrollbar { display: none; }
-      .unit-pill, .avatar-card { min-width: 162px; flex-shrink: 0; }
+      .unit-pill, .avatar-card { min-width: 158px; max-width: 210px; flex-shrink: 0; }
       .home-left .body-brief-card, .config-left .body-spec-box { display: none; }
-      .stage-slot { min-height: 176px; padding: 4px 0; }
+      .stage-slot { width: 100%; min-width: 0; min-height: 176px; padding: 4px 0; }
       .robot-visual { width: 164px; max-height: 164px; }
-      .home-right, .config-right, .sync-card { width: 100%; }
+      .home-right, .config-right, .sync-card { width: 100%; max-width: 100%; min-width: 0; }
       .opt-row { grid-template-columns: 1fr; }
       .verify-grid { grid-template-columns: 1fr; }
       .screen-sync { padding: 14px; min-height: 520px; align-items: flex-end; }
@@ -1695,6 +1698,14 @@
           points: [[60.5, 70.5], [60.5, 49.5], [23.5, 49.5], [23.5, 73]],
           stageSpots: [{ x: 60.5, y: 70.5, zone: '科技展厅', stageLabel: '展厅出发引路', segEndIdx: 0 }, { x: 42, y: 49.5, zone: '中心主走廊', stageLabel: '沿走廊前往会客区', segEndIdx: 2 }, { x: 23.5, y: 73, zone: '门口会客区', stageLabel: '送达会客区', segEndIdx: 3 }]
         },
+        'wayfind:lobby->showroom': {
+          points: [[23.5, 73], [23.5, 49.5], [60.5, 49.5], [60.5, 70.5]],
+          stageSpots: [{ x: 23.5, y: 73, zone: '公司门口', stageLabel: '门口迎候访客', segEndIdx: 0 }, { x: 42, y: 49.5, zone: '中心主走廊', stageLabel: '沿走廊前往展厅', segEndIdx: 2 }, { x: 60.5, y: 70.5, zone: '科技展厅', stageLabel: '引导抵达展厅', segEndIdx: 3 }]
+        },
+        'wayfind:lobby->restroom': {
+          points: [[23.5, 73], [23.5, 49.5], [85.5, 49.5], [85.5, 68]],
+          stageSpots: [{ x: 23.5, y: 73, zone: '公司门口', stageLabel: '门口出发引路', segEndIdx: 0 }, { x: 55, y: 49.5, zone: '中心主走廊', stageLabel: '沿走廊前往通道口', segEndIdx: 2 }, { x: 85.5, y: 68, zone: '洗手间通道口', stageLabel: '通道口礼宾止步', segEndIdx: 3 }]
+        },
         'showroom:showroom->showroom': {
           points: [[60.5, 58], [48, 71], [60.5, 70.5], [73, 71]],
           stageSpots: [{ x: 60.5, y: 58, zone: '展厅入口', stageLabel: '入口双语迎宾', segEndIdx: 0 }, { x: 60.5, y: 70.5, zone: '核心展台', stageLabel: 'SkillBox 方案讲解', segEndIdx: 2 }, { x: 73, y: 71, zone: '展区尾站', stageLabel: '导览结束回位', segEndIdx: 3 }]
@@ -1868,7 +1879,7 @@
             { key: 'temperature', val: 'hot65', words: ['65℃ 热', '65℃', '65度', '热咖啡', '热拿铁', '热美式'] },
             { key: 'destination', val: 'bar', words: ['吧台就近', '吧台席', '吧台自取'] },
             { key: 'destination', val: 'lobby', words: ['门口会客区', '门口', '会客区'] },
-            { key: 'recipient', val: 'vip', words: ['vip', 'VIP', '贵宾'] },
+            { key: 'recipient', val: 'vip', words: ['VIP 访客', 'VIP访客', 'vip 访客', 'vip访客', 'VIP 客人', 'VIP客人', 'vip', 'VIP', '贵宾'] },
             { key: 'recipient', val: 'team', words: ['内部同事', '同事'] },
             { key: 'recipient', val: 'visitor', words: ['来访客人', '客人', '访客'] }
           ],
@@ -2107,7 +2118,7 @@
           homeZone: 'showroom', pickupZones: [], serviceZones: ['showroom', 'corridor', 'lobby', 'restroom'],
           wayfindRoutes: [['showroom', 'restroom'], ['showroom', 'lobby'], ['lobby', 'showroom'], ['lobby', 'restroom']],
           defaultSkillId: 'wayfinding', disabledCaps: [],
-          preset: '明天 09:30-11:00 从科技展厅引导访客至洗手间通道口'
+          preset: '明天 10:30-11:30 从科技展厅引导访客至洗手间通道口'
         }
       ];
 
@@ -2344,8 +2355,12 @@
               const wordItselfNeg = /^(无|不要|不|免|仅)/.test(w);
               const negated = !ruleIsNeg && !wordItselfNeg && negPrefixRe.test(prefix);
               if (!digitBroken && !negated) {
-                if (!byKey[rule.key] || idx >= byKey[rule.key].pos) {
-                  byKey[rule.key] = { val: rule.val, pos: idx };
+                const endIdx = idx + wl.length;
+                const prev = byKey[rule.key];
+                const overlapsPrev = prev && !(endIdx <= prev.pos || idx >= prev.end);
+                // Prefer longer specific phrase when overlapping (e.g., "VIP 访客" beats inner "访客"), else later occurrence
+                if (!prev || (overlapsPrev ? wl.length > prev.len : idx >= prev.pos)) {
+                  byKey[rule.key] = { val: rule.val, pos: idx, end: endIdx, len: wl.length };
                 }
               }
               from = idx + wl.length;
@@ -2420,11 +2435,15 @@
         return aStart < bEnd && bStart < aEnd;
       }
 
-      function getRobotOccupiedWindows(robotId, excludeTaskId) {
+      function getRobotOccupiedWindows(robotId, excludeTaskId, ignoreRoutine) {
         const wins = [];
         const t = getTask(robotId);
         if (t && t.taskId !== excludeTaskId && t.status !== 'completed' && !t.missedWindow) {
-          wins.push({ startMs: t.serviceStartMs, endMs: t.serviceEndMs, label: getSkill(t.skillId)?.title || '已排任务' });
+          wins.push({ startMs: t.serviceStartMs, endMs: t.serviceEndMs, label: getSkill(t.skillId)?.title || '已排任务', isRoutine: false });
+        }
+        const routine = !ignoreRoutine ? state.fleetSchedules[robotId] : null;
+        if (routine && routine.taskId !== excludeTaskId) {
+          wins.push({ startMs: routine.serviceStartMs, endMs: routine.serviceEndMs, label: `例行排班·${routine.label}`, isRoutine: true });
         }
         return wins;
       }
@@ -2565,12 +2584,15 @@
         const dupBox = state.robots.filter((r) => r.boxId === robot.boxId).length > 1;
         if (dupBox) blockers.push({ key: 'box', msg: `小盒子 ${robot.boxId} 存在重复绑定，禁止写入` });
 
-        // Window & 3H preparation check
-        const winParsed = parseWindowDetailed(promptText, skill);
-        const rawWin = nextDayWin(nowMs, winParsed.spec);
-        const feas = ensureFeasible(rawWin.startMs, rawWin.endMs, nowMs + 3 * HOUR_MS);
+        // Window & 3H preparation check (use frozen snapshot window when locked/re-verifying!)
+        const winParsed = ctx.frozenWindow ? { spec: null, explicit: true, invalid: false, reason: null } : parseWindowDetailed(promptText, skill);
+        const feas = ctx.frozenWindow
+          ? { startMs: ctx.frozenWindow.startMs, endMs: ctx.frozenWindow.endMs, adjusted: false }
+          : ensureFeasible(nextDayWin(nowMs, winParsed.spec).startMs, nextDayWin(nowMs, winParsed.spec).endMs, nowMs + 3 * HOUR_MS);
         let windowStatus = 'pass';
-        let windowDetail = `${fmtWindow(feas.startMs, feas.endMs, nowMs)}（满足 3H 准备）`;
+        let windowDetail = ctx.frozenWindow
+          ? `${fmtWindow(feas.startMs, feas.endMs, state.simNowMs)}（已冻结窗口）`
+          : `${fmtWindow(feas.startMs, feas.endMs, nowMs)}（满足 3H 准备）`;
         if (winParsed.invalid) {
           windowStatus = 'fail';
           windowDetail = winParsed.reason;
@@ -2580,13 +2602,15 @@
           windowDetail = `原窗不足 3H 准备，已顺延至 ${fmtWindow(feas.startMs, feas.endMs, nowMs)}`;
         }
 
-        // Time conflict check (left-closed right-open [start, end))
-        const occupied = getRobotOccupiedWindows(robot.id, ctx.excludeTaskId);
+        // Time conflict check (left-closed right-open [start, end), includes routine fleet schedule unless explicitly replaced!)
+        const occupied = getRobotOccupiedWindows(robot.id, ctx.excludeTaskId, Boolean(ctx.replaceRoutine));
         const conflict = occupied.find((w) => hasWindowOverlap(feas.startMs, feas.endMs, w.startMs, w.endMs));
+        let routineConflict = null;
         if (conflict && !winParsed.invalid) {
           windowStatus = 'fail';
-          windowDetail = `与本机「${conflict.label}」时段冲突`;
-          blockers.push({ key: 'window', msg: `${robot.code} 在该窗口已有「${conflict.label}」，请换时段或换机` });
+          windowDetail = `与本机「${conflict.label}（${fmtRange(conflict.startMs, conflict.endMs)}）」时段冲突`;
+          if (conflict.isRoutine) routineConflict = conflict;
+          blockers.push({ key: 'window', msg: `${robot.code} 在该窗口已有「${conflict.label}」，请调整时段或确认替换例行排班` });
         }
 
         // Route check
@@ -2638,8 +2662,8 @@
                 skill.fields.filter((f) => f.pickupField).forEach((f) => { candParams[f.key] = ownDef[f.key]; });
               }
               const res = assessSkill(other, skill, candParams, { nowMs, promptText, skipRecs: true });
-              const busyNow = Boolean(getTask(other.id) && getTask(other.id).status !== 'completed');
-              return { robot: other, assess: res, busyNow };
+              const busyNow = Boolean((getTask(other.id) && getTask(other.id).status !== 'completed') || (state.fleetSchedules[other.id] && res.routineConflict));
+              return { robot: other, assess: res, candParams: { ...candParams }, busyNow };
             })
             .filter((item) => item.assess.tier !== 'unsupported' && item.assess.tier !== 'unverified' && item.assess.blockers.every((b) => b.key === 'window'))
             .sort((a, b) => Number(b.assess.canSubmit) - Number(a.assess.canSubmit));
@@ -2667,7 +2691,8 @@
           serviceStartMs: feas.startMs,
           serviceEndMs: feas.endMs,
           windowAdjusted: feas.adjusted,
-          windowInvalid: winParsed.invalid
+          windowInvalid: winParsed.invalid,
+          routineConflict
         };
       }
 
@@ -2696,6 +2721,7 @@
             params: { ...defaults, ...parsed.matchedParams },
             paramSources: Object.fromEntries(Object.keys(parsed.matchedParams).map((k) => [k, 'text'])),
             outOfRange: parsed.outOfRange,
+            replaceRoutine: false,
             revision: 1
           };
         }
@@ -2779,16 +2805,20 @@
 
         const sk = getSkill(d.skillId);
         const parsed = parseSkillParams(val, d.skillId);
+        const defaults = skillDefaultsForRobot(sk, r);
         d.outOfRange = parsed.outOfRange;
 
         sk.fields.forEach((f) => {
           const k = f.key;
           if (parsed.matchedParams[k] !== undefined) {
-            // Preserve user's explicit manual pill selection unless clicking a preset or explicit new text value
             if (forcePreset || d.paramSources[k] !== 'manual') {
               d.params[k] = parsed.matchedParams[k];
               d.paramSources[k] = 'text';
             }
+          } else if (d.paramSources[k] === 'text') {
+            // Param keyword was removed from prompt text -> restore default while keeping manual clicks!
+            d.params[k] = defaults[k];
+            delete d.paramSources[k];
           }
         });
 
@@ -2836,9 +2866,10 @@
       }
 
       function applyRecommendation(fromRobotId, toRobotId) {
+        const fromRobot = getRobot(fromRobotId);
         const fromDraft = ensureDraft(fromRobotId);
         const toRobot = getRobot(toRobotId);
-        if (!fromDraft || !toRobot) return;
+        if (!fromRobot || !fromDraft || !toRobot) return;
         const existingTarget = getTask(toRobotId);
         if (existingTarget && existingTarget.status !== 'completed') {
           state.selectedRobotId = toRobotId;
@@ -2848,11 +2879,13 @@
           return;
         }
         const sk = getSkill(fromDraft.skillId);
-        const nextDefaults = skillDefaultsForRobot(sk, toRobot);
-        const merged = { ...nextDefaults };
-        if (sk) {
+        // Reuse the EXACT validated candidate params computed by assessSkill (so pickupZone matches toRobot!)
+        const srcAssess = assessSkill(fromRobot, sk, fromDraft.params, { promptText: fromDraft.text });
+        const recMatch = (srcAssess.recommendations || []).find((x) => x.robot.id === toRobotId);
+        const merged = recMatch ? { ...recMatch.candParams } : { ...skillDefaultsForRobot(sk, toRobot) };
+        if (!recMatch && sk) {
           sk.fields.forEach((f) => {
-            if (fromDraft.params[f.key] !== undefined && f.options.some((o) => o.value === fromDraft.params[f.key])) {
+            if (!f.pickupField && fromDraft.params[f.key] !== undefined && f.options.some((o) => o.value === fromDraft.params[f.key])) {
               merged[f.key] = fromDraft.params[f.key];
             }
           });
@@ -2863,6 +2896,7 @@
           params: merged,
           paramSources: { ...fromDraft.paramSources },
           outOfRange: [],
+          replaceRoutine: false,
           revision: (state.drafts[toRobotId]?.revision || 0) + 1
         };
         state.selectedRobotId = toRobotId;
@@ -2870,7 +2904,7 @@
         const focus = getFocus(toRobotId);
         focus.previewActive = true;
         focus.pulseSeq += 1;
-        showToast(`已切换至 ${toRobot.code} 并带入「${sk.title}」配置`);
+        showToast(`已切换至 ${toRobot.code} 并带入「${sk.title}」适配参数`);
         render();
       }
 
@@ -2896,11 +2930,14 @@
         }
         const d = ensureDraft(robotId);
         const sk = getSkill(d.skillId);
-        const assessment = assessSkill(r, sk, d.params, { promptText: d.text, outOfRange: d.outOfRange });
+        const assessment = assessSkill(r, sk, d.params, { promptText: d.text, outOfRange: d.outOfRange, replaceRoutine: Boolean(d.replaceRoutine) });
         if (!assessment.canSubmit) {
           showToast(assessment.blockers[0]?.msg || '可行性验证未通过，禁止刷入');
           render();
           return false;
+        }
+        if (d.replaceRoutine && state.fleetSchedules[robotId]) {
+          delete state.fleetSchedules[robotId];
         }
 
         // Freeze immutable validated snapshot!
@@ -2976,7 +3013,14 @@
         if (r.boxId !== t.boxId || r.bindingVersion !== t.bindingVersion) {
           return { ok: false, reason: `目标盒子绑定已变更（现为 ${r.boxId}），原任务已中止` };
         }
-        const recheck = assessSkill(r, sk, t.params, { nowMs: t.confirmedAtMs, promptText: t.prompt, excludeTaskId: t.taskId, skipRecs: true });
+        const recheck = assessSkill(r, sk, t.params, {
+          nowMs: t.confirmedAtMs,
+          promptText: t.prompt,
+          frozenWindow: { startMs: t.serviceStartMs, endMs: t.serviceEndMs },
+          excludeTaskId: t.taskId,
+          replaceRoutine: true,
+          skipRecs: true
+        });
         if (!recheck.canSubmit) {
           return { ok: false, reason: recheck.blockers[0]?.msg || '本体能力或路径已变更，复核未通过' };
         }
@@ -3118,28 +3162,37 @@
         render();
       }
 
-      function nextJumpTargetMs() {
-        const cur = getTask(state.selectedRobotId);
+      function nextJumpTargetMs(targetRobotId) {
+        const rid = targetRobotId || state.selectedRobotId;
+        if (targetRobotId) {
+          const op = getLiveOperation(rid);
+          if (op && op.task && op.serviceStartMs > state.simNowMs && op.status !== 'completed') return op.serviceStartMs;
+        }
+        const cur = getTask(rid);
         if (cur && cur.serviceStartMs > state.simNowMs && cur.status !== 'completed') return cur.serviceStartMs;
+        const routine = state.fleetSchedules[rid];
+        if (routine && routine.serviceStartMs > state.simNowMs) return routine.serviceStartMs;
         const others = Object.values(state.tasks).filter((t) => t && t.serviceStartMs > state.simNowMs && t.status !== 'completed').sort((a, b) => a.serviceStartMs - b.serviceStartMs);
         if (others.length) return others[0].serviceStartMs;
-        const r = getRobot(state.selectedRobotId);
-        const d = ensureDraft(state.selectedRobotId);
+        const d = ensureDraft(rid);
         const sk = getSkill(d?.skillId) || SKILL_CATALOG.coffee_serve;
         return nextDayWin(state.simNowMs, parseWindowDetailed(d?.text, sk).spec).startMs;
       }
 
-      function jumpToWindow() {
-        const target = nextJumpTargetMs();
+      function jumpToWindow(targetRobotId) {
+        const rid = targetRobotId || state.selectedRobotId;
+        const target = nextJumpTargetMs(targetRobotId);
         if (target > state.simNowMs) state.simNowMs = target;
         evaluateClock(state.simNowMs, false, false);
-        const cur = getTask(state.selectedRobotId);
-        if (cur && cur.status === 'executing') {
-          state.monitorRobotId = cur.robotId;
+        const focusOp = getLiveOperation(rid);
+        if (focusOp && focusOp.status === 'executing') {
+          state.monitorRobotId = rid;
           state.activeTab = 'live';
-          state.liveStageByRobot[cur.robotId] = 0;
-          state.povEndedByRobot[cur.robotId] = false;
-          state.playerPlaying = true;
+          if (focusOp.source === 'user') {
+            state.liveStageByRobot[rid] = 0;
+            state.povEndedByRobot[rid] = false;
+            state.playerPlaying = true;
+          }
         }
         render();
       }
@@ -3230,6 +3283,53 @@
         return { ok: true, robot: newRobot };
       }
 
+      function correctRobotNameplate(robotId, newSnRaw) {
+        const r = getRobot(robotId);
+        if (!r) return { ok: false, error: '未找到该设备' };
+        const cleanSn = normCode(newSnRaw);
+        if (!cleanSn) return { ok: false, error: '请输入新的本体铭牌编号' };
+        const snConflict = state.robots.find((other) => other.id !== robotId && normCode(other.sn) === cleanSn);
+        if (snConflict) {
+          showToast(`铭牌 ${cleanSn} 已绑定至 ${snConflict.code}（${snConflict.boxId}）`);
+          return { ok: false, error: `铭牌 ${cleanSn} 已被 ${snConflict.code} 占用` };
+        }
+        const info = lookupNameplate(cleanSn);
+        r.sn = cleanSn;
+        r.bindingVersion += 1;
+        if (info.found && info.model) {
+          r.modelId = info.reg.modelId;
+          r.recognitionStatus = 'verified';
+          r.recognitionSource = `${info.reg.source}（铭牌更正）`;
+          r.homeZone = info.reg.homeZone || null;
+          r.pickupZones = [...(info.reg.pickupZones || [])];
+          r.serviceZones = [...info.reg.serviceZones];
+          r.wayfindRoutes = info.reg.wayfindRoutes.map((x) => [...x]);
+          r.defaultSkillId = 'coffee_serve';
+          r.preset = `明天 09:00-10:00 给门口客人端咖啡`;
+          delete state.drafts[robotId];
+          ensureDraft(robotId);
+          showToast(`已更正 ${r.code} 铭牌并识别为「${info.model.name}」（保留 ${r.boxId}）`);
+        } else {
+          r.modelId = null;
+          r.recognitionStatus = 'unverified';
+          r.recognitionSource = '铭牌未在演示登记表命中';
+          r.pickupZones = [];
+          r.serviceZones = [];
+          r.wayfindRoutes = [];
+          showToast(`铭牌 ${cleanSn} 仍未命中登记表，保持「待识别」`);
+        }
+        render();
+        return { ok: true, robot: r };
+      }
+
+      function liveOpStatusInfo(robot, op) {
+        if (robot && robot.recognitionStatus !== 'verified') return { text: '待识别', cls: 'is-warn', short: '待识别' };
+        if (!op || op.source === 'idle') return { text: '在线待命', cls: 'is-ok', short: '待命' };
+        if (op.source === 'user') return statusInfo(op.task);
+        if (op.status === 'executing') return { text: '执行中 · 例行', cls: 'is-ok', short: '执行中' };
+        return { text: `已排班 · ${fmtClock(op.serviceStartMs).split(' ')[1]}`, cls: 'is-accent', short: '已排班' };
+      }
+
       // Compute unified live operation status for ANY robot (user task takes precedence over routine schedule)
       function getLiveOperation(robotId) {
         const r = getRobot(robotId);
@@ -3287,7 +3387,7 @@
       function isExactLatteFootage(robot, taskOrParams, skillId) {
         if (!robot || robot.id !== 'unit-01' || skillId !== 'coffee_serve') return false;
         const p = taskOrParams && taskOrParams.params ? taskOrParams.params : (taskOrParams || {});
-        return p.cupType === 'ceramic' && p.latteArt === 'tulip' && p.temperature !== 'iced';
+        return p.cupType === 'ceramic' && p.latteArt === 'tulip' && p.temperature !== 'iced' && (p.destination || 'lobby') === 'lobby';
       }
 
       function resolveStageView(robotId) {
@@ -3399,11 +3499,29 @@
         }
 
         const skillId = op.skill.id;
-        // UNIT 01 coffee_serve -> 3 real first-person POV videos!
+        // UNIT 01 coffee_serve -> 3 real first-person POV videos for bar->lobby; bar-only route shows bar-pickup reference!
         if (robot.id === 'unit-01' && skillId === 'coffee_serve') {
+          const dest = op.task?.params?.destination || 'lobby';
+          const exact = isExactLatteFootage(robot, op.task, skillId);
+          if (dest !== 'lobby') {
+            const barStage = POV_STAGES_COFFEE[0];
+            return {
+              mode: 'video',
+              stageIdx: 0,
+              stage: barStage,
+              stages: [barStage],
+              reachedEnd: false,
+              poster: barStage.poster,
+              mp4: barStage.mp4,
+              camLabel: 'EYE-CAM · 路线不同 · 吧台起托参考',
+              title: `吧台起托参考 · ${op.skill.title}（未录入吧台就近落杯画面）`,
+              desc: `当前任务目的地为「吧台就近席」，仅播放吧台起托参考片段，不冒充走廊与门口奉客回传。`,
+              configMismatch: true,
+              routeMismatch: true
+            };
+          }
           const stageIdx = Math.min(2, Math.max(0, state.liveStageByRobot[robotId] || 0));
           const stage = POV_STAGES_COFFEE[stageIdx];
-          const exact = isExactLatteFootage(robot, op.task, skillId);
           const reachedEnd = Boolean(state.povEndedByRobot[robotId] && stageIdx === 2);
           return {
             mode: 'video',
@@ -3416,7 +3534,8 @@
             camLabel: exact ? 'EYE-CAM · 双眼第一视角回传' : 'EYE-CAM · 配置不同 · 热拿铁参考',
             title: `${stage.short} · ${op.skill.title}`,
             desc: exact ? stage.desc : `当前任务为「${op.summary}」，画面以陶瓷杯拉花热拿铁第一视角视频演示端送闭环。`,
-            configMismatch: !exact
+            configMismatch: !exact,
+            routeMismatch: false
           };
         }
 
@@ -3780,10 +3899,10 @@
           donePts.push([focusedPos.x, focusedPos.y]);
           const donePtsStr = donePts.map(([x, y]) => `${x},${y}`).join(' ');
           svgPaths = `
-            <polyline points="${allPtsStr}" fill="none" stroke="rgba(182,156,255,0.42)" stroke-width="0.9" stroke-dasharray="1.8 1.5" stroke-linecap="round" stroke-linejoin="round" />
-            <polyline points="${donePtsStr}" fill="none" stroke="#b69cff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="${allPtsStr}" fill="none" stroke="rgba(182,156,255,0.42)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="${donePtsStr}" fill="none" stroke="#b69cff" stroke-width="3.2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
             <circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="1.4" fill="#c6afff" />
-            <circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="1.7" fill="none" stroke="#3cd88a" stroke-width="0.7" />
+            <circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="1.7" fill="none" stroke="#3cd88a" stroke-width="2" vector-effect="non-scaling-stroke" />
           `;
         }
 
@@ -4102,6 +4221,8 @@
         const assessment = assessSkill(robot, activeSkill, activeParams, {
           promptText: isLocked ? task.prompt : draft.text,
           outOfRange: isLocked ? [] : draft.outOfRange,
+          frozenWindow: isLocked ? { startMs: task.serviceStartMs, endMs: task.serviceEndMs } : null,
+          replaceRoutine: isLocked ? true : Boolean(draft.replaceRoutine),
           excludeTaskId: task?.taskId
         });
 
@@ -4144,10 +4265,12 @@
           </div>
         `;
 
-        const winText = fmtWindow(assessment.serviceStartMs, assessment.serviceEndMs, state.simNowMs);
+        const winText = isLocked
+          ? fmtWindow(task.serviceStartMs, task.serviceEndMs, state.simNowMs)
+          : fmtWindow(assessment.serviceStartMs, assessment.serviceEndMs, state.simNowMs);
 
         rightEl.innerHTML = `
-          <div style="display:flex;flex-direction:column;gap:11px;">
+          <div style="display:flex;flex-direction:column;gap:8px;">
             <div class="confirm-head">
               <h2><span class="layer-tag">02</span> 选 Skill → <span class="layer-tag">03</span> 配细节与验证</h2>
               <span class="status-pill ${isLocked ? statusInfo(task).cls : (assessment.canSubmit ? 'is-ok' : 'is-warn')}">
@@ -4256,6 +4379,12 @@
                   </div>
                 `).join('')}
               </div>
+              ${!assessment.canSubmit && assessment.routineConflict && !isLocked ? `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">
+                  <span style="font-size:11.5px;color:#ffe3b8;">与本机例行排班重叠：</span>
+                  <button type="button" class="preset-tag" data-replace-routine="${robot.id}">确认替换本机例行排班</button>
+                </div>
+              ` : ''}
               ${!assessment.canSubmit && assessment.recommendations.length ? `
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">
                   <span style="font-size:11.5px;color:#ffe3b8;">推荐同需求可用机器：</span>
@@ -4334,24 +4463,44 @@
 
         const substeps = ['连接盒子', '传输技能包', '签名校验', '激活就绪'];
 
-        el.innerHTML = `
-          <div class="sync-visual">
-            <img src="assets/robot-back-box.jpg" alt="${esc(robot.code)} 背部外挂小盒子 ${esc(robot.boxId)}" />
-            <video src="${syncVideoSrc}" autoplay muted loop playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>
-            <div class="pod-pulse ${isPulsing ? 'is-animating' : ''}"></div>
-          </div>
+        // Keep background video element mounted across stage changes so video NEVER replays unnecessarily!
+        let visEl = el.querySelector('.sync-visual');
+        let dockEl = el.querySelector('.sync-arch-dock');
+        let cardEl = el.querySelector('.sync-card');
+        if (!visEl || !dockEl || !cardEl) {
+          el.innerHTML = `
+            <div class="sync-visual">
+              <img src="assets/robot-back-box.jpg" alt="背部外挂小盒子" />
+              <video id="syncBgVideo" autoplay muted loop playsinline preload="metadata" onloadeddata="this.classList.add('is-ready')"></video>
+              <div class="pod-pulse" id="syncPodPulse"></div>
+            </div>
+            <div class="sync-arch-dock" id="syncArchDock"></div>
+            <section class="glass-card sync-card" id="syncCard"></section>
+          `;
+          visEl = el.querySelector('.sync-visual');
+          dockEl = el.querySelector('#syncArchDock');
+          cardEl = el.querySelector('#syncCard');
+        }
+        const bgVid = document.getElementById('syncBgVideo');
+        if (bgVid && bgVid.dataset.src !== syncVideoSrc) {
+          bgVid.dataset.src = syncVideoSrc;
+          bgVid.classList.remove('is-ready');
+          bgVid.src = syncVideoSrc;
+        }
+        const pulseEl = document.getElementById('syncPodPulse');
+        if (pulseEl) pulseEl.classList.toggle('is-animating', isPulsing);
 
-          <div class="sync-arch-dock">
-            <span class="arch-node ${archStage >= 1 ? 'is-on' : ''}"><i></i>01 选机与 Skill</span>
-            <span class="arch-arrow">→</span>
-            <span class="arch-node ${archStage >= 2 ? 'is-on' : ''}"><i></i>02 云端准备 3H</span>
-            <span class="arch-arrow">→</span>
-            <span class="arch-node ${archStage >= 3 ? 'is-on' : ''}"><i></i>03 刷入 ${esc(robot.boxId)}</span>
-            <span class="arch-arrow">→</span>
-            <span class="arch-node ${archStage >= 4 ? 'is-on' : ''}"><i></i>04 ${esc(robot.code)} 执行</span>
-          </div>
+        dockEl.innerHTML = `
+          <span class="arch-node ${archStage >= 1 ? 'is-on' : ''}"><i></i>01 选机与 Skill</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-node ${archStage >= 2 ? 'is-on' : ''}"><i></i>02 云端准备 3H</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-node ${archStage >= 3 ? 'is-on' : ''}"><i></i>03 刷入 ${esc(robot.boxId)}</span>
+          <span class="arch-arrow">→</span>
+          <span class="arch-node ${archStage >= 4 ? 'is-on' : ''}"><i></i>04 ${esc(robot.code)} 执行</span>
+        `;
 
-          <section class="glass-card sync-card">
+        cardEl.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
               <div>
                 <div class="sync-target-title">${esc(robot.code)} · ${esc(robot.boxId)} · ${esc(sk ? sk.title : '未选 Skill')}</div>
@@ -4414,7 +4563,6 @@
                 ${task && (task.status === 'preparing' || task.status === 'ready') ? `<button type="button" class="preset-tag" data-withdraw="${robot.id}">撤回重编</button>` : ''}
               </div>
             </div>
-          </section>
         `;
       }
 
@@ -4544,7 +4692,9 @@
                     ? `<button type="button" class="purple-btn" data-mark-done="${monRobot.id}">✓ 标记 ${esc(monRobot.code)} 完成</button>`
                     : isUserDone
                       ? `<button type="button" class="secondary-btn" data-new-task="${monRobot.id}">✓ 已完成 · 派发新任务</button>`
-                      : `<button type="button" class="purple-btn" data-action="jumpWindow">跳至执行窗口</button>`}
+                      : (op.source === 'routine' && op.status === 'executing')
+                        ? `<button type="button" class="secondary-btn" data-unit="${monRobot.id}" data-tab="config">配置 ${esc(monRobot.code)} 新任务</button>`
+                        : `<button type="button" class="purple-btn" data-action="jumpWindow" data-target-robot="${monRobot.id}">跳至 ${esc(monRobot.code)} 窗口</button>`}
                 </div>
               </div>
             </section>
@@ -4567,11 +4717,11 @@
           lv.onloadedmetadata = syncLiveProgress;
           lv.ontimeupdate = syncLiveProgress;
           lv.onended = () => {
-            if (state.monitorRobotId !== expectedRobotId) return;
+            if (state.monitorRobotId !== expectedRobotId || feed.routeMismatch) return;
             const curOp = getLiveOperation(expectedRobotId);
             if (!curOp || curOp.status !== 'executing' || (curOp.task?.taskId || '') !== expectedTaskId) return;
             if ((state.liveStageByRobot[expectedRobotId] || 0) !== expectedStageIdx) return;
-            if (expectedStageIdx < 2) {
+            if (expectedStageIdx < feed.stages.length - 1) {
               state.liveStageByRobot[expectedRobotId] = expectedStageIdx + 1;
               renderLive();
             } else {
@@ -4616,6 +4766,16 @@
                 <div class="dev-spec-row"><span>覆盖服务区域</span><strong>${selRobot.serviceZones.length ? selRobot.serviceZones.map((z) => VENUE_ZONES[z]?.label || z).join('、') : '未登记'}</strong></div>
               </div>
 
+              ${selRobot.recognitionStatus !== 'verified' ? `
+                <div class="rec-card">
+                  <div><strong>纠正本体铭牌（保留原盒号 ${esc(selRobot.boxId)}）：</strong></div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <input id="correctSnInput" type="text" value="SN-SRV-05" style="flex:1;min-width:120px;min-height:32px;padding:0 10px;border-radius:8px;background:rgba(0,0,0,0.35);border:1px solid var(--border);color:#fff;font-size:12px;" />
+                    <button type="button" class="purple-btn" style="min-height:32px;padding:0 12px;" data-correct-sn="${selRobot.id}">重新识别</button>
+                  </div>
+                </div>
+              ` : ''}
+
               <div>
                 <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">该本体可执行 Skill 范围（由能力引擎实时算出）</div>
                 <div class="cap-chips">
@@ -4656,8 +4816,8 @@
             <div class="devices-grid">
               ${state.robots.map((r) => {
                 const m = getModel(r.modelId);
-                const t = getTask(r.id);
                 const rop = getLiveOperation(r.id);
+                const rBadge = liveOpStatusInfo(r, rop);
                 const openCount = getRobotSkillMatrix(r).filter((x) => x.assess.tier === 'available' || x.assess.tier === 'constrained').length;
                 return `
                   <article class="glass-card dev-card ${r.id === selRobot.id ? 'is-selected' : ''}">
@@ -4666,7 +4826,7 @@
                       <div style="flex:1;min-width:0;">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                           <strong style="font-size:15px;">${esc(r.num)} 号 · ${esc(m ? m.name : '待识别')}</strong>
-                          <span class="status-pill ${r.recognitionStatus === 'verified' ? statusInfo(t).cls : 'is-warn'}"><i></i>${r.recognitionStatus === 'verified' ? esc(statusInfo(t).short) : '待识别'}</span>
+                          <span class="status-pill ${rBadge.cls}"><i></i>${esc(rBadge.short)}</span>
                         </div>
                         <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);margin-top:3px;">${esc(r.sn)} ↔ ${esc(r.boxId)} · ${esc(r.place)}</div>
                       </div>
@@ -4680,6 +4840,9 @@
                       <div class="dev-spec-row"><span>小盒子电量</span><strong>${r.boxBat}%</strong></div>
                       <div class="dev-spec-row"><span>服务区域</span><strong>${r.serviceZones.length ? r.serviceZones.map((z) => VENUE_ZONES[z]?.label || z).join('、') : '未登记'}</strong></div>
                     </div>
+                    ${r.recognitionStatus !== 'verified' ? `
+                      <button type="button" class="preset-tag" data-quick-correct-sn="${r.id}|SN-SRV-05">一键更正铭牌为 SN-SRV-05（保留 ${esc(r.boxId)}）</button>
+                    ` : ''}
                     <div style="display:flex;gap:8px;">
                       <button type="button" class="secondary-btn" style="flex:1;" data-unit="${r.id}" data-tab="config">配置 Skill</button>
                       <button type="button" class="purple-btn" style="flex:1;" data-open-monitor="${r.id}">实时监控</button>
@@ -4903,11 +5066,31 @@
             return;
           }
 
+          const repRoutineBtn = e.target.closest('button[data-replace-routine]');
+          if (repRoutineBtn) {
+            const d = ensureDraft(repRoutineBtn.dataset.replaceRoutine);
+            if (d) { d.replaceRoutine = true; d.revision += 1; showToast('已允许替换本机例行排班，请确认刷入'); renderConfig(); }
+            return;
+          }
+
+          const corrBtn = e.target.closest('button[data-correct-sn]');
+          if (corrBtn) {
+            correctRobotNameplate(corrBtn.dataset.correctSn, document.getElementById('correctSnInput')?.value);
+            return;
+          }
+
+          const qCorrBtn = e.target.closest('button[data-quick-correct-sn]');
+          if (qCorrBtn) {
+            const [rid, sn] = qCorrBtn.dataset.quickCorrectSn.split('|');
+            correctRobotNameplate(rid, sn);
+            return;
+          }
+
           const actionBtn = e.target.closest('button[data-action]');
           if (actionBtn) {
             state.showcasePinnedShotId = null;
             if (actionBtn.dataset.action === 'sim3h') advance3Hours(false);
-            else if (actionBtn.dataset.action === 'jumpWindow') jumpToWindow();
+            else if (actionBtn.dataset.action === 'jumpWindow') jumpToWindow(actionBtn.dataset.targetRobot || undefined);
             return;
           }
 
@@ -5016,11 +5199,11 @@
         window.__SKILLBOX_AXON__ = {
           state, BODY_MODELS, SKILL_CATALOG, SKILL_ORDER, NAMEPLATE_REGISTRY,
           VENUE_ZONES, VENUE_ROUTES, POV_STAGES_COFFEE, POV_SNAPSHOTS, HARDWARE_SHOWCASE_SHOTS, FLOORPLAN_IMG,
-          getRobot, getModel, getSkill, getTask, getRobotAvatar, getLiveOperation,
+          getRobot, getModel, getSkill, getTask, getRobotAvatar, getLiveOperation, liveOpStatusInfo,
           ensureDraft, assessSkill, getRobotSkillMatrix, skillDefaultsForRobot, parseSkillParams, parseWindowDetailed,
           selectRobot, selectMonitorRobot, setTab, setSkillForRobot, setParam, updateDraft,
           applyRecommendation, submitCommand, confirmAndTrain, withdrawToEdit,
-          advance3Hours, jumpToWindow, markDone, attachNewBox, lookupNameplate,
+          advance3Hours, nextJumpTargetMs, jumpToWindow, markDone, attachNewBox, correctRobotNameplate, lookupNameplate,
           resolveStageView, resolvePovFeed, setShowcaseMode, pinShowcaseShot, resolveShowcaseShot, toggleAutoWalkthrough,
           resetAll, fmtClock, fmtWindow
         };
