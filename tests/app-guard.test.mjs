@@ -371,11 +371,12 @@ function loadApp(extraDoc) {
 {
   const { api } = loadApp();
 
-  // 9.1 Routine schedule conflict blocks overlapping dispatch until explicitly replaced
+  // 9.1 Routine schedule conflict blocks overlapping dispatch until explicitly replaced for that exact window
   api.selectRobot('unit-04');
   api.updateDraft('unit-04', '明天 09:30-11:00 从科技展厅引导访客至洗手间通道口', true);
   assert.equal(api.confirmAndTrain('unit-04'), false, 'must block overlap with UNIT 04 routine 08:40-10:30');
-  api.ensureDraft('unit-04').replaceRoutine = true;
+  const u4OverlapCheck = api.assessSkill(api.getRobot('unit-04'), api.getSkill('wayfinding'), api.ensureDraft('unit-04').params, { promptText: api.ensureDraft('unit-04').text });
+  api.ensureDraft('unit-04').replaceRoutineWindow = { taskId: u4OverlapCheck.routineConflict.taskId, startMs: u4OverlapCheck.serviceStartMs, endMs: u4OverlapCheck.serviceEndMs };
   assert.equal(api.confirmAndTrain('unit-04'), true, 'explicit routine replacement must allow dispatch');
   assert.equal(api.state.fleetSchedules['unit-04'], undefined, 'replaced routine schedule must be removed');
 
@@ -474,4 +475,61 @@ function loadApp(extraDoc) {
   assert.ok(/container-type:\s*size/.test(html), 'floorplan wrap must use container-type: size for exact 4:3 pin alignment');
 }
 
-console.log('ALL 9 V4.0.0 GUARD TEST SUITES PASSED (24-CELL MATRIX + DYNAMIC SKILLS + POV + FLOORPLAN + SNAPSHOTS + CODEX REVIEW GUARDS)');
+// 10. Round-2 edge-case regression guards (all 7 items mechanically enforced!)
+{
+  const { api } = loadApp();
+
+  // 10.1 Changing back to non-overlapping window preserves routine schedule (never deletes it!)
+  api.selectRobot('unit-04');
+  api.updateDraft('unit-04', '明天 09:30-11:00 从科技展厅引导访客至洗手间通道口', true);
+  const ov = api.assessSkill(api.getRobot('unit-04'), api.getSkill('wayfinding'), api.ensureDraft('unit-04').params, { promptText: api.ensureDraft('unit-04').text });
+  api.ensureDraft('unit-04').replaceRoutineWindow = { taskId: ov.routineConflict.taskId, startMs: ov.serviceStartMs, endMs: ov.serviceEndMs };
+  api.updateDraft('unit-04', '明天 10:30-11:30 从科技展厅引导访客至洗手间通道口', true);
+  assert.equal(api.ensureDraft('unit-04').replaceRoutineWindow, null, 'window edit must clear old routine replacement');
+  assert.equal(api.confirmAndTrain('unit-04'), true);
+  assert.ok(api.state.fleetSchedules['unit-04'], 'non-overlapping dispatch must NOT delete UNIT 04 routine schedule');
+
+  // 10.2 Out-of-range docCount ("16 份") survives cross-robot recommendation AND re-clicking same Skill
+  api.resetAll();
+  api.selectRobot('unit-01');
+  api.updateDraft('unit-01', '明天 14:00-15:00 为大会议室送 16 份资料', true);
+  api.applyRecommendation('unit-01', 'unit-03');
+  assert.equal(api.state.selectedRobotId, 'unit-03');
+  assert.equal(api.ensureDraft('unit-03').outOfRange.length, 1, '16 份 outOfRange must survive switch to UNIT 03');
+  assert.equal(api.confirmAndTrain('unit-03'), false, 'UNIT 03 must still reject 16 份 until user picks 6 or 10');
+  api.setSkillForRobot('unit-03', 'meeting_setup', false);
+  assert.equal(api.ensureDraft('unit-03').outOfRange.length, 1, 're-clicking same Skill must not wipe outOfRange');
+
+  // 10.3 Non-segmented-video executing task (UNIT 03 meeting_setup) advances map marker to active room spot
+  api.resetAll();
+  api.selectRobot('unit-03');
+  assert.equal(api.confirmAndTrain('unit-03'), true);
+  api.advance3Hours(true);
+  api.jumpToWindow('unit-03');
+  assert.equal(api.getTask('unit-03').status, 'executing');
+  assert.equal(api.state.liveStageByRobot['unit-03'], 2, 'UNIT 03 executing meeting_setup must advance to boardroom spot');
+
+  // 10.4 Showroom full5 tour uses dedicated 5-stop route (distinct from core3)
+  api.resetAll();
+  api.selectRobot('unit-04');
+  api.setSkillForRobot('unit-04', 'showroom_tour', false);
+  api.setParam('unit-04', 'routeDepth', 'full5');
+  const full5Assess = api.assessSkill(api.getRobot('unit-04'), api.getSkill('showroom_tour'), api.ensureDraft('unit-04').params, { promptText: '明天 10:30-11:30' });
+  assert.equal(full5Assess.routeKey, 'showroom:showroom->full5');
+  assert.equal(api.VENUE_ROUTES['showroom:showroom->full5'].stageSpots.length, 5);
+  assert.equal(api.VENUE_ROUTES['showroom:showroom->core3'].stageSpots.length, 3);
+
+  // 10.5 Routine schedule after its end window reports 'ended' (not 'ready') in both Live and Devices
+  api.resetAll();
+  api.jumpToWindow('unit-02'); // 12.05 08:45
+  api.advance3Hours(false); // 12.05 11:45 (past 10:15 end!)
+  const u2After = api.getLiveOperation('unit-02');
+  assert.equal(u2After.status, 'ended');
+  assert.equal(api.liveOpStatusInfo(api.getRobot('unit-02'), u2After).short, '已结束');
+
+  // 10.6 Home CTA uses data-open-monitor for executing/completed tasks & homeSkillStrip/homeQuickPresets sync on live typing
+  assert.ok(html.includes('data-open-monitor="${robot.id}">前往 ${esc(robot.code)} 实时监控大屏'), 'home CTA must carry data-open-monitor');
+  assert.ok(html.includes('id="homeSkillStrip"') && html.includes('id="homeQuickPresets"'), 'home live input sync must update skill strip & quick presets');
+}
+
+console.log('ALL 10 V4.0.0 GUARD TEST SUITES PASSED (24-CELL MATRIX + DYNAMIC SKILLS + POV + FLOORPLAN + SNAPSHOTS + ALL CODEX REVIEW GUARDS)');

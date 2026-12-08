@@ -1417,10 +1417,7 @@
       body[data-showcase="on"] .workspace-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
       body[data-showcase="on"] .showcase-pane { order: -1; }
       body[data-showcase="on"] .showcase-video-frame { max-height: 280px; }
-      .live-dashboard { grid-template-columns: 1fr; overflow-y: auto; }
-      .live-map-pane { min-height: 360px; }
-      .live-pov-pane { min-height: 360px; }
-      .devices-venue-layout { grid-template-columns: 1fr; }
+      .live-dashboard { grid-template-columns: minmax(340px, 43%) minmax(0, 57%); }
     }
 
     @media (max-width: 920px) {
@@ -1428,6 +1425,10 @@
       .app { position: relative; min-height: 100vh; }
       .seg-nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
       .seg-nav::-webkit-scrollbar { display: none; }
+      .live-dashboard { grid-template-columns: 1fr; overflow-y: auto; }
+      .live-map-pane { min-height: 360px; }
+      .live-pov-pane { min-height: 360px; }
+      .devices-venue-layout { grid-template-columns: 1fr; }
       .screen-home.is-active, .screen-config.is-active {
         display: grid;
         grid-template-columns: minmax(190px, 240px) 1fr;
@@ -1706,9 +1707,23 @@
           points: [[23.5, 73], [23.5, 49.5], [85.5, 49.5], [85.5, 68]],
           stageSpots: [{ x: 23.5, y: 73, zone: '公司门口', stageLabel: '门口出发引路', segEndIdx: 0 }, { x: 55, y: 49.5, zone: '中心主走廊', stageLabel: '沿走廊前往通道口', segEndIdx: 2 }, { x: 85.5, y: 68, zone: '洗手间通道口', stageLabel: '通道口礼宾止步', segEndIdx: 3 }]
         },
-        'showroom:showroom->showroom': {
-          points: [[60.5, 58], [48, 71], [60.5, 70.5], [73, 71]],
-          stageSpots: [{ x: 60.5, y: 58, zone: '展厅入口', stageLabel: '入口双语迎宾', segEndIdx: 0 }, { x: 60.5, y: 70.5, zone: '核心展台', stageLabel: 'SkillBox 方案讲解', segEndIdx: 2 }, { x: 73, y: 71, zone: '展区尾站', stageLabel: '导览结束回位', segEndIdx: 3 }]
+        'showroom:showroom->core3': {
+          points: [[60.5, 58], [60.5, 70.5], [73, 71]],
+          stageSpots: [
+            { x: 60.5, y: 58, zone: '展厅入口', stageLabel: '第 1 站 · 入口迎宾', segEndIdx: 0 },
+            { x: 60.5, y: 70.5, zone: '核心展台', stageLabel: '第 2 站 · 核心方案讲解', segEndIdx: 1 },
+            { x: 73, y: 71, zone: '东侧展区', stageLabel: '第 3 站 · 尾站回位', segEndIdx: 2 }
+          ]
+        },
+        'showroom:showroom->full5': {
+          points: [[60.5, 58], [48, 71], [60.5, 70.5], [73, 71], [60.5, 83]],
+          stageSpots: [
+            { x: 60.5, y: 58, zone: '展厅入口', stageLabel: '第 1 站 · 入口迎宾', segEndIdx: 0 },
+            { x: 48, y: 71, zone: '西侧互动台', stageLabel: '第 2 站 · 本体硬件展示', segEndIdx: 1 },
+            { x: 60.5, y: 70.5, zone: '核心展台', stageLabel: '第 3 站 · SkillBox 演示', segEndIdx: 2 },
+            { x: 73, y: 71, zone: '东侧展台', stageLabel: '第 4 站 · 云端生态区', segEndIdx: 3 },
+            { x: 60.5, y: 83, zone: '体验终站', stageLabel: '第 5 站 · 全览结束回位', segEndIdx: 4 }
+          ]
         }
       };
 
@@ -2397,7 +2412,7 @@
         if (skillId === 'pantry_tidy') return 'pantry:pantry->pantry';
         if (skillId === 'meeting_setup') return 'meeting:pantry->meeting';
         if (skillId === 'wayfinding') return `wayfind:${params.startPoint || 'showroom'}->${params.destination || 'restroom'}`;
-        if (skillId === 'showroom_tour') return 'showroom:showroom->showroom';
+        if (skillId === 'showroom_tour') return params.routeDepth === 'full5' ? 'showroom:showroom->full5' : 'showroom:showroom->core3';
         return null;
       }
 
@@ -2602,14 +2617,20 @@
           windowDetail = `原窗不足 3H 准备，已顺延至 ${fmtWindow(feas.startMs, feas.endMs, nowMs)}`;
         }
 
-        // Time conflict check (left-closed right-open [start, end), includes routine fleet schedule unless explicitly replaced!)
-        const occupied = getRobotOccupiedWindows(robot.id, ctx.excludeTaskId, Boolean(ctx.replaceRoutine));
+        // Time conflict check (left-closed right-open [start, end), routine replacement strictly scoped to matching routine+window!)
+        const routineRef = state.fleetSchedules[robot.id];
+        const rrw = ctx.replaceRoutineWindow;
+        const routineReplacementMatches = Boolean(
+          ctx.replaceRoutine ||
+          (rrw && routineRef && rrw.taskId === routineRef.taskId && rrw.startMs === feas.startMs && rrw.endMs === feas.endMs)
+        );
+        const occupied = getRobotOccupiedWindows(robot.id, ctx.excludeTaskId, routineReplacementMatches);
         const conflict = occupied.find((w) => hasWindowOverlap(feas.startMs, feas.endMs, w.startMs, w.endMs));
         let routineConflict = null;
         if (conflict && !winParsed.invalid) {
           windowStatus = 'fail';
           windowDetail = `与本机「${conflict.label}（${fmtRange(conflict.startMs, conflict.endMs)}）」时段冲突`;
-          if (conflict.isRoutine) routineConflict = conflict;
+          if (conflict.isRoutine) routineConflict = { ...conflict, taskId: routineRef?.taskId || '' };
           blockers.push({ key: 'window', msg: `${robot.code} 在该窗口已有「${conflict.label}」，请调整时段或确认替换例行排班` });
         }
 
@@ -2661,11 +2682,12 @@
                 const ownDef = skillDefaultsForRobot(skill, other);
                 skill.fields.filter((f) => f.pickupField).forEach((f) => { candParams[f.key] = ownDef[f.key]; });
               }
-              const res = assessSkill(other, skill, candParams, { nowMs, promptText, skipRecs: true });
+              const candOutOfRange = explicitOutOfRange.length ? explicitOutOfRange : parseSkillParams(promptText, skill.id).outOfRange;
+              const res = assessSkill(other, skill, candParams, { nowMs, promptText, outOfRange: candOutOfRange, skipRecs: true });
               const busyNow = Boolean((getTask(other.id) && getTask(other.id).status !== 'completed') || (state.fleetSchedules[other.id] && res.routineConflict));
               return { robot: other, assess: res, candParams: { ...candParams }, busyNow };
             })
-            .filter((item) => item.assess.tier !== 'unsupported' && item.assess.tier !== 'unverified' && item.assess.blockers.every((b) => b.key === 'window'))
+            .filter((item) => item.assess.tier !== 'unsupported' && item.assess.tier !== 'unverified' && item.assess.blockers.every((b) => b.key === 'window' || b.key === 'docCount'))
             .sort((a, b) => Number(b.assess.canSubmit) - Number(a.assess.canSubmit));
         }
 
@@ -2721,7 +2743,7 @@
             params: { ...defaults, ...parsed.matchedParams },
             paramSources: Object.fromEntries(Object.keys(parsed.matchedParams).map((k) => [k, 'text'])),
             outOfRange: parsed.outOfRange,
-            replaceRoutine: false,
+            replaceRoutineWindow: null,
             revision: 1
           };
         }
@@ -2769,10 +2791,12 @@
             }
           });
         }
+        const sameSkill = d.skillId === sk.id;
         d.skillId = sk.id;
         d.params = nextParams;
         d.paramSources = {};
-        d.outOfRange = [];
+        d.outOfRange = sameSkill ? parseSkillParams(d.text, sk.id).outOfRange : [];
+        d.replaceRoutineWindow = null;
         d.revision += 1;
         const focus = getFocus(robotId);
         focus.previewActive = true;
@@ -2807,6 +2831,7 @@
         const parsed = parseSkillParams(val, d.skillId);
         const defaults = skillDefaultsForRobot(sk, r);
         d.outOfRange = parsed.outOfRange;
+        d.replaceRoutineWindow = null;
 
         sk.fields.forEach((f) => {
           const k = f.key;
@@ -2890,13 +2915,14 @@
             }
           });
         }
+        const preservedOutOfRange = parseSkillParams(fromDraft.text, fromDraft.skillId).outOfRange;
         state.drafts[toRobotId] = {
           skillId: fromDraft.skillId,
           text: fromDraft.text,
           params: merged,
           paramSources: { ...fromDraft.paramSources },
-          outOfRange: [],
-          replaceRoutine: false,
+          outOfRange: preservedOutOfRange,
+          replaceRoutineWindow: null,
           revision: (state.drafts[toRobotId]?.revision || 0) + 1
         };
         state.selectedRobotId = toRobotId;
@@ -2930,15 +2956,18 @@
         }
         const d = ensureDraft(robotId);
         const sk = getSkill(d.skillId);
-        const assessment = assessSkill(r, sk, d.params, { promptText: d.text, outOfRange: d.outOfRange, replaceRoutine: Boolean(d.replaceRoutine) });
+        const assessment = assessSkill(r, sk, d.params, { promptText: d.text, outOfRange: d.outOfRange, replaceRoutineWindow: d.replaceRoutineWindow });
         if (!assessment.canSubmit) {
           showToast(assessment.blockers[0]?.msg || '可行性验证未通过，禁止刷入');
           render();
           return false;
         }
-        if (d.replaceRoutine && state.fleetSchedules[robotId]) {
+        // Only remove routine schedule if the confirmed window ACTUALLY overlaps it and replacement was explicitly confirmed!
+        const routine = state.fleetSchedules[robotId];
+        if (routine && d.replaceRoutineWindow && d.replaceRoutineWindow.taskId === routine.taskId && hasWindowOverlap(assessment.serviceStartMs, assessment.serviceEndMs, routine.serviceStartMs, routine.serviceEndMs)) {
           delete state.fleetSchedules[robotId];
         }
+        d.replaceRoutineWindow = null;
 
         // Freeze immutable validated snapshot!
         const task = {
@@ -3034,7 +3063,10 @@
         t.windowEndedUnconfirmed = false;
         t.gate = null;
         if (!wasExec) {
-          state.liveStageByRobot[t.robotId] = 0;
+          const isMultiVideoCoffee = t.robotId === 'unit-01' && t.skillId === 'coffee_serve' && (t.params?.destination || 'lobby') === 'lobby';
+          const route = t.routeKey ? VENUE_ROUTES[t.routeKey] : null;
+          // Non-segmented-video tasks advance directly to active work zone spot matching their live snapshot (and continue progressing on heartbeat)
+          state.liveStageByRobot[t.robotId] = isMultiVideoCoffee ? 0 : (route ? Math.max(0, route.stageSpots.length - 1) : 0);
           state.povEndedByRobot[t.robotId] = false;
           state.playerPlaying = true;
         }
@@ -3189,7 +3221,6 @@
           state.monitorRobotId = rid;
           state.activeTab = 'live';
           if (focusOp.source === 'user') {
-            state.liveStageByRobot[rid] = 0;
             state.povEndedByRobot[rid] = false;
             state.playerPlaying = true;
           }
@@ -3327,6 +3358,7 @@
         if (!op || op.source === 'idle') return { text: '在线待命', cls: 'is-ok', short: '待命' };
         if (op.source === 'user') return statusInfo(op.task);
         if (op.status === 'executing') return { text: '执行中 · 例行', cls: 'is-ok', short: '执行中' };
+        if (op.status === 'ended') return { text: '今日例行已结束', cls: '', short: '已结束' };
         return { text: `已排班 · ${fmtClock(op.serviceStartMs).split(' ')[1]}`, cls: 'is-accent', short: '已排班' };
       }
 
@@ -3354,7 +3386,7 @@
           const sk = getSkill(routine.skillId);
           let st = 'ready';
           if (state.simNowMs >= routine.serviceStartMs && state.simNowMs < routine.serviceEndMs) st = 'executing';
-          else if (state.simNowMs >= routine.serviceEndMs) st = 'ready';
+          else if (state.simNowMs >= routine.serviceEndMs) st = 'ended';
           return {
             source: 'routine',
             task: routine,
@@ -4120,7 +4152,22 @@
           </div>
         `;
 
+        const renderSkillStripHtml = () => usableSkills.length ? usableSkills.map(({ skill, assess }) => `
+          <button type="button" class="skill-pill-mini ${skill.id === draft.skillId ? 'is-active' : ''}" data-pick-skill="${skill.id}" ${isLocked ? 'disabled' : ''}>
+            <span>${esc(skill.title)}</span>
+            ${assess.tier === 'constrained' ? `<span class="mini-limit">${esc(assess.constraintTag)}</span>` : ''}
+          </button>
+        `).join('') : '<span class="cap-chip is-warn">暂未开放 Skill（请先识别本体）</span>';
+
+        const renderQuickPresetsHtml = () => (!isLocked && curSkill) ? (curSkill.quickPresets || []).map((qp) => `
+          <button type="button" class="preset-tag" data-fill-prompt="${esc(qp.text)}">${esc(qp.label)}</button>
+        `).join('') : '';
+
         if (preservePromptInput && rightEl.dataset.robotId === robot.id && document.getElementById('homePrompt')) {
+          const skillStrip = document.getElementById('homeSkillStrip');
+          if (skillStrip) skillStrip.innerHTML = renderSkillStripHtml();
+          const presetSlot = document.getElementById('homeQuickPresets');
+          if (presetSlot) presetSlot.innerHTML = renderQuickPresetsHtml();
           const recSlot = document.getElementById('homeRecSlot');
           if (recSlot) recSlot.innerHTML = renderHomeRecHtml(robot, curSkill, assessment);
           const queueSlot = document.getElementById('homeQueueSlot');
@@ -4150,25 +4197,12 @@
 
           <div>
             <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">本机可选 Skill（因硬件本体不同而异）</div>
-            <div class="home-skill-strip">
-              ${usableSkills.length ? usableSkills.map(({ skill, assess }) => `
-                <button type="button" class="skill-pill-mini ${skill.id === draft.skillId ? 'is-active' : ''}" data-pick-skill="${skill.id}" ${isLocked ? 'disabled' : ''}>
-                  <span>${esc(skill.title)}</span>
-                  ${assess.tier === 'constrained' ? `<span class="mini-limit">${esc(assess.constraintTag)}</span>` : ''}
-                </button>
-              `).join('') : '<span class="cap-chip is-warn">暂未开放 Skill（请先识别本体）</span>'}
-            </div>
+            <div class="home-skill-strip" id="homeSkillStrip">${renderSkillStripHtml()}</div>
           </div>
 
           <div class="prompt-area-wrap">
             <textarea id="homePrompt" class="prompt-area" placeholder="直接说想让这台机器人做什么，系统会自动匹配 Skill 并预填细节…" ${isLocked ? 'readonly' : ''}>${esc(isLocked ? task.prompt : draft.text)}</textarea>
-            ${!isLocked && curSkill ? `
-              <div class="quick-presets">
-                ${(curSkill.quickPresets || []).map((qp) => `
-                  <button type="button" class="preset-tag" data-fill-prompt="${esc(qp.text)}">${esc(qp.label)}</button>
-                `).join('')}
-              </div>
-            ` : ''}
+            <div class="quick-presets" id="homeQuickPresets">${renderQuickPresetsHtml()}</div>
           </div>
 
           <div id="homeRecSlot">${renderHomeRecHtml(robot, curSkill, assessment)}</div>
@@ -4176,7 +4210,9 @@
 
           ${!isLocked
             ? `<button type="button" class="primary-cta" id="btnHomeSend">配置 Skill 并校验可行性</button>`
-            : `<button type="button" class="primary-cta" data-tab="${task.status === 'executing' ? 'live' : 'sync'}">${task.status === 'executing' ? '前往实时监控大屏' : `查看 ${esc(robot.boxId)} 刷入进度`}</button>`}
+            : (task.status === 'executing' || task.status === 'completed')
+              ? `<button type="button" class="primary-cta" data-open-monitor="${robot.id}">前往 ${esc(robot.code)} 实时监控大屏</button>`
+              : `<button type="button" class="primary-cta" data-tab="sync">查看 ${esc(robot.boxId)} 刷入进度</button>`}
         `;
       }
 
@@ -4222,7 +4258,8 @@
           promptText: isLocked ? task.prompt : draft.text,
           outOfRange: isLocked ? [] : draft.outOfRange,
           frozenWindow: isLocked ? { startMs: task.serviceStartMs, endMs: task.serviceEndMs } : null,
-          replaceRoutine: isLocked ? true : Boolean(draft.replaceRoutine),
+          replaceRoutine: isLocked,
+          replaceRoutineWindow: isLocked ? null : draft.replaceRoutineWindow,
           excludeTaskId: task?.taskId
         });
 
@@ -4382,7 +4419,7 @@
               ${!assessment.canSubmit && assessment.routineConflict && !isLocked ? `
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">
                   <span style="font-size:11.5px;color:#ffe3b8;">与本机例行排班重叠：</span>
-                  <button type="button" class="preset-tag" data-replace-routine="${robot.id}">确认替换本机例行排班</button>
+                  <button type="button" class="preset-tag" data-replace-routine="${robot.id}" data-rr-task="${esc(assessment.routineConflict.taskId)}" data-rr-start="${assessment.serviceStartMs}" data-rr-end="${assessment.serviceEndMs}">确认替换本机例行排班</button>
                 </div>
               ` : ''}
               ${!assessment.canSubmit && assessment.recommendations.length ? `
@@ -4584,9 +4621,11 @@
           ? `已完成 · ${monRobot.code} · ${op.skill.title} · ${fmtClock(op.task.completedAtMs || state.simNowMs)}`
           : op.status === 'executing'
             ? `LIVE 模拟运行 · ${fmtClock(state.simNowMs)} · ${monRobot.code}（${op.skill.title}）${op.windowEndedUnconfirmed ? ' · 窗口结束待确认' : ''}`
-            : op.skill
-              ? `${monRobot.code} · ${op.skill.title}（待执行 · ${fmtWindow(op.serviceStartMs, op.serviceEndMs, state.simNowMs)}）`
-              : `${monRobot.code} · 在线待命`;
+            : op.source === 'routine' && op.status === 'ended'
+              ? `${monRobot.code} · ${op.skill.title}（今日例行已结束 · ${fmtRange(op.serviceStartMs, op.serviceEndMs)}）`
+              : op.skill
+                ? `${monRobot.code} · ${op.skill.title}（待执行 · ${fmtWindow(op.serviceStartMs, op.serviceEndMs, state.simNowMs)}）`
+                : `${monRobot.code} · 在线待命`;
 
         let povContentHtml = '';
         if (feed.mode === 'video') {
@@ -5069,7 +5108,16 @@
           const repRoutineBtn = e.target.closest('button[data-replace-routine]');
           if (repRoutineBtn) {
             const d = ensureDraft(repRoutineBtn.dataset.replaceRoutine);
-            if (d) { d.replaceRoutine = true; d.revision += 1; showToast('已允许替换本机例行排班，请确认刷入'); renderConfig(); }
+            if (d) {
+              d.replaceRoutineWindow = {
+                taskId: repRoutineBtn.dataset.rrTask || '',
+                startMs: Number(repRoutineBtn.dataset.rrStart),
+                endMs: Number(repRoutineBtn.dataset.rrEnd)
+              };
+              d.revision += 1;
+              showToast('已确认替换该时段例行排班，请点击确认刷入');
+              renderConfig();
+            }
             return;
           }
 
